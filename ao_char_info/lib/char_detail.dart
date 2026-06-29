@@ -317,6 +317,13 @@ class SlotInfo {
   final int colorIndex;
 }
 
+class DraconicSlotInfo {
+  DraconicSlotInfo({required this.itemName, required this.level});
+
+  final String itemName;
+  final int level;
+}
+
 class DraconicPage extends StatefulWidget {
   const DraconicPage({
     super.key,
@@ -335,7 +342,8 @@ class DraconicPage extends StatefulWidget {
 
 class _DraconicPageState extends State<DraconicPage> {
   final Storage _storage = Storage();
-  final Map<int, SlotInfo> _slotInfos = {};
+  final Map<int, DraconicSlotInfo> _slotInfos = {};
+  static String? _lastSelectedDraconicItem;
 
   final List<String> _slotLabels = [
     'Head',
@@ -359,6 +367,33 @@ class _DraconicPageState extends State<DraconicPage> {
     'Off-Hand',
   ];
 
+  final List<String> _draconicItems = [
+    'Eira',
+    'Pyro',
+    'Lightworld',
+    'Garnecott',
+    'Yukmed',
+    'Stargar',
+    'Atla',
+    'Ardan',
+    'Ditsu',
+    'Lafia',
+    'Ossu',
+    'Zynn',
+    'Kaybora',
+    'Enod',
+    'Eden',
+    'Synth',
+    'Carpey',
+    'Wuump',
+    'Oztra',
+    'Yukira',
+    'Almid',
+    'Agwa',
+    'Anrok',
+    'Ptolia',
+  ];
+
   String get _title => 'Draconic Aspect ${['I', 'II', 'III'][widget.level - 1]}';
 
   String get _draconicKey =>
@@ -372,16 +407,16 @@ class _DraconicPageState extends State<DraconicPage> {
 
   Future<void> _loadSlotInfo() async {
     final raw = await _storage.loadSlotInfo(widget.account, _draconicKey);
-    final parsed = <int, SlotInfo>{};
+    final parsed = <int, DraconicSlotInfo>{};
     for (final entry in raw.entries) {
       final index = int.tryParse(entry.key);
       if (index == null) continue;
       final valueMap = entry.value;
       if (valueMap is Map<String, dynamic>) {
-        final int? value = valueMap['value'] as int?;
-        final int? colorIndex = valueMap['colorIndex'] as int?;
-        if (value != null && colorIndex != null) {
-          parsed[index] = SlotInfo(value: value, colorIndex: colorIndex);
+        final String? itemName = valueMap['itemName'] as String?;
+        final int? level = valueMap['level'] as int?;
+        if (itemName != null && level != null) {
+          parsed[index] = DraconicSlotInfo(itemName: itemName, level: level);
         }
       }
     }
@@ -395,8 +430,8 @@ class _DraconicPageState extends State<DraconicPage> {
     final Map<String, dynamic> jsonMap = {};
     for (final entry in _slotInfos.entries) {
       jsonMap[entry.key.toString()] = {
-        'value': entry.value.value,
-        'colorIndex': entry.value.colorIndex,
+        'itemName': entry.value.itemName,
+        'level': entry.value.level,
       };
     }
     await _storage.saveSlotInfo(widget.account, _draconicKey, jsonMap);
@@ -404,13 +439,7 @@ class _DraconicPageState extends State<DraconicPage> {
 
   Widget buildStatBox(int index) {
     final String label = _slotLabels[index];
-    final SlotInfo? info = _slotInfos[index];
-    final List<Color> colors = [
-      Colors.green.shade300,
-      Colors.blue.shade300,
-      Colors.purple.shade300,
-      Colors.orange.shade300,
-    ];
+    final DraconicSlotInfo? info = _slotInfos[index];
 
     return GestureDetector(
       onTap: () => _showValueDialog(index),
@@ -421,19 +450,18 @@ class _DraconicPageState extends State<DraconicPage> {
           height: 48,
           width: 48,
           decoration: BoxDecoration(
-            color: info != null
-                ? colors[info.colorIndex]
-                : Colors.grey.shade200,
+            color: Colors.grey.shade200,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: Colors.grey.shade400),
           ),
           child: Center(
             child: Text(
-              info != null ? '${info.value}%' : label,
+              info != null ? '${info.itemName}\n${info.level}' : label,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall,
               overflow: TextOverflow.ellipsis,
               maxLines: 2,
+              softWrap: true,
             ),
           ),
         ),
@@ -442,75 +470,54 @@ class _DraconicPageState extends State<DraconicPage> {
   }
 
   Future<void> _showValueDialog(int index) async {
-    final initialInfo = _slotInfos[index];
+    final DraconicSlotInfo? initialInfo = _slotInfos[index];
+    String selectedItem = initialInfo?.itemName ??
+        _lastSelectedDraconicItem ??
+        _draconicItems.first;
     final TextEditingController controller = TextEditingController(
-      text: initialInfo != null ? initialInfo.value.toString() : '',
+      text: initialInfo != null ? initialInfo.level.toString() : '',
     );
-    final List<Color> colors = [
-      Colors.green.shade300,
-      Colors.blue.shade300,
-      Colors.purple.shade300,
-      Colors.orange.shade300,
-    ];
-    final List<String> colorNames = ['Grün', 'Blau', 'Violett', 'Orange'];
-    int selectedColorIndex = initialInfo?.colorIndex ?? 0;
     String? errorText;
 
-    final SlotInfo? result = await showDialog<SlotInfo>(
+    final DraconicSlotInfo? result = await showDialog<DraconicSlotInfo>(
       context: context,
       builder: (BuildContext context) {
         return StatefulBuilder(
           builder:
               (BuildContext context, void Function(void Function()) setState) {
                 return AlertDialog(
-                  title: Text('Wert für ${_slotLabels[index]} eingeben'),
+                  title: Text('Draconic Item für ${_slotLabels[index]}'),
                   content: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
+                      DropdownButtonFormField<String>(
+                        value: selectedItem,
+                        decoration: const InputDecoration(
+                          labelText: 'Draconic Item',
+                        ),
+                        items: _draconicItems
+                            .map((item) => DropdownMenuItem<String>(
+                                  value: item,
+                                  child: Text(item),
+                                ))
+                            .toList(),
+                        onChanged: (value) {
+                          if (value != null) {
+                            setState(() {
+                              selectedItem = value;
+                            });
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 16),
                       TextField(
                         controller: controller,
                         autofocus: true,
                         keyboardType: TextInputType.number,
                         decoration: InputDecoration(
-                          labelText: 'Zahl zwischen 80 und 110',
+                          labelText: 'Level (z. B. 159 oder 161)',
                           errorText: errorText,
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: List.generate(colors.length, (colorIndex) {
-                          return Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 2.0,
-                              ),
-                              child: ChoiceChip(
-                                label: Text(
-                                  colorNames[colorIndex],
-                                  style: TextStyle(
-                                    color: selectedColorIndex == colorIndex
-                                        ? Colors.white
-                                        : Colors.black,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                                selected: selectedColorIndex == colorIndex,
-                                selectedColor: colors[colorIndex],
-                                backgroundColor: colors[colorIndex].withAlpha(
-                                  128,
-                                ),
-                                onSelected: (bool selected) {
-                                  setState(() {
-                                    if (selected) {
-                                      selectedColorIndex = colorIndex;
-                                    }
-                                  });
-                                },
-                              ),
-                            ),
-                          );
-                        }),
                       ),
                     ],
                   ),
@@ -523,18 +530,18 @@ class _DraconicPageState extends State<DraconicPage> {
                     ),
                     ElevatedButton(
                       onPressed: () {
-                        final int? value = int.tryParse(controller.text.trim());
-                        if (value == null || value < 80 || value > 110) {
+                        final int? level = int.tryParse(controller.text.trim());
+                        if (level == null || level <= 0) {
                           setState(() {
-                            errorText =
-                                'Bitte eine Zahl zwischen 80 und 110 eingeben';
+                            errorText = 'Bitte ein gültiges Level eingeben';
                           });
                           return;
                         }
+                        _lastSelectedDraconicItem = selectedItem;
                         Navigator.of(context).pop(
-                          SlotInfo(
-                            value: value,
-                            colorIndex: selectedColorIndex,
+                          DraconicSlotInfo(
+                            itemName: selectedItem,
+                            level: level,
                           ),
                         );
                       },
