@@ -28,13 +28,13 @@ class _CharDetailPageState extends State<CharDetailPage> {
     'Ears',
     'Neck',
     'Slot 12',
-    'Slot 13',
-    'Slot 14',
-    'Slot 15',
-    'Slot 16',
-    'Bottom 1',
-    'Bottom 2',
-    'Bottom 3',
+    'Shirt',
+    'Wrists',
+    'Finger',
+    'Finger',
+    'Main Hand',
+    'Ranged weapon',
+    'Off-Hand',
   ];
 
   Future<void> _showValueDialog(int index) async {
@@ -163,8 +163,16 @@ class _CharDetailPageState extends State<CharDetailPage> {
       Colors.orange.shade300,
     ];
 
+    final bool isDisabled = index == 11;
+    final Color backgroundColor = isDisabled
+        ? Colors.grey.shade300
+        : info != null
+            ? colors[info.colorIndex]
+            : Colors.grey.shade200;
+    final Color textColor = isDisabled ? Colors.grey.shade700 : Colors.black;
+
     return GestureDetector(
-      onTap: () => _showValueDialog(index),
+      onTap: isDisabled ? null : () => _showValueDialog(index),
       child: Align(
         alignment: Alignment.center,
         child: Container(
@@ -172,9 +180,7 @@ class _CharDetailPageState extends State<CharDetailPage> {
           height: 48,
           width: 48,
           decoration: BoxDecoration(
-            color: info != null
-                ? colors[info.colorIndex]
-                : Colors.grey.shade200,
+            color: backgroundColor,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: Colors.grey.shade400),
           ),
@@ -182,7 +188,10 @@ class _CharDetailPageState extends State<CharDetailPage> {
             child: Text(
               info != null ? '${info.value}%' : label,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: textColor),
               overflow: TextOverflow.ellipsis,
               maxLines: 2,
             ),
