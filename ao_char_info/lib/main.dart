@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'chars.dart';
 
 void main() {
   runApp(const MyApp());
@@ -127,6 +128,14 @@ class _MyHomePageState extends State<MyHomePage> {
                         return ListTile(
                           leading: const Icon(Icons.note),
                           title: Text(_items[index]),
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (BuildContext context) =>
+                                    CharsPage(title: _items[index]),
+                              ),
+                            );
+                          },
                         );
                       },
                     ),
