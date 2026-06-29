@@ -1,6 +1,175 @@
 import 'package:flutter/material.dart';
 import 'storage.dart';
 
+const List<String> _sharedSlotLabels = [
+  'Head',
+  'Shoulder',
+  'Back',
+  'Chest',
+  'Hands',
+  'Waist',
+  'Legs',
+  'Feet',
+  'Ears',
+  'Ears',
+  'Neck',
+  'Slot 12',
+  'Shirt',
+  'Wrists',
+  'Finger',
+  'Finger',
+  'Main Hand',
+  'Ranged weapon',
+  'Off-Hand',
+];
+
+const List<Color> _slotValueColors = [
+  Color(0xFFA5D6A7),
+  Color(0xFF90CAF9),
+  Color(0xFFCE93D8),
+  Color(0xFFFFB74D),
+];
+
+class SlotBox extends StatelessWidget {
+  const SlotBox({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.backgroundColor = const Color(0xFFEEEEEE),
+    this.borderColor = const Color(0xFFBDBDBD),
+    this.margin = const EdgeInsets.symmetric(vertical: 4),
+    this.badge,
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final Color backgroundColor;
+  final Color borderColor;
+  final EdgeInsetsGeometry margin;
+  final Widget? badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget content = Container(
+      height: 48,
+      width: 48,
+      margin: margin,
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: borderColor),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          Center(child: child),
+          if (badge != null) Positioned(bottom: 0, right: 0, child: badge!),
+        ],
+      ),
+    );
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Align(alignment: Alignment.center, child: content),
+    );
+  }
+}
+
+Widget _buildStatGrid(List<Widget> boxes, Widget bottomControls) {
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: <Widget>[
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: boxes.sublist(0, 8),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: boxes.sublist(8, 16),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children:
+            boxes
+                .sublist(16, 19)
+                .expand(
+                  (Widget widget) => <Widget>[widget, const SizedBox(width: 8)],
+                )
+                .toList()
+              ..removeLast(),
+      ),
+      const SizedBox(height: 16),
+      bottomControls,
+    ],
+  );
+}
+
+Widget _buildSlotPageBody(
+  BuildContext context,
+  String charName,
+  Widget gridAndControls,
+) {
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: <Widget>[
+      Text(charName, style: Theme.of(context).textTheme.headlineSmall),
+      const SizedBox(height: 16),
+      gridAndControls,
+    ],
+  );
+}
+
+Widget _buildStatBox({
+  required BuildContext context,
+  required Widget child,
+  VoidCallback? onTap,
+  Color backgroundColor = const Color(0xFFEEEEEE),
+  Color borderColor = const Color(0xFFBDBDBD),
+  Widget? badge,
+}) {
+  return SlotBox(
+    onTap: onTap,
+    backgroundColor: backgroundColor,
+    borderColor: borderColor,
+    child: child,
+    badge: badge,
+  );
+}
+
+Route<T> _fadeRoute<T>(Widget page) {
+  return PageRouteBuilder<T>(
+    pageBuilder:
+        (
+          BuildContext context,
+          Animation<double> animation,
+          Animation<double> secondaryAnimation,
+        ) {
+          return page;
+        },
+    transitionsBuilder:
+        (
+          BuildContext context,
+          Animation<double> animation,
+          Animation<double> secondaryAnimation,
+          Widget child,
+        ) {
+          return FadeTransition(opacity: animation, child: child);
+        },
+  );
+}
+
 class CharDetailPage extends StatefulWidget {
   const CharDetailPage({super.key, required this.account, required this.char});
 
@@ -14,28 +183,6 @@ class CharDetailPage extends StatefulWidget {
 class _CharDetailPageState extends State<CharDetailPage> {
   final Storage _storage = Storage();
   final Map<int, SlotInfo> _slotInfos = {};
-
-  final List<String> _slotLabels = [
-    'Head',
-    'Shoulder',
-    'Back',
-    'Chest',
-    'Hands',
-    'Waist',
-    'Legs',
-    'Feet',
-    'Ears',
-    'Ears',
-    'Neck',
-    'Slot 12',
-    'Shirt',
-    'Wrists',
-    'Finger',
-    'Finger',
-    'Main Hand',
-    'Ranged weapon',
-    'Off-Hand',
-  ];
 
   Future<void> _showValueDialog(int index) async {
     final initialInfo = _slotInfos[index];
@@ -59,7 +206,7 @@ class _CharDetailPageState extends State<CharDetailPage> {
           builder:
               (BuildContext context, void Function(void Function()) setState) {
                 return AlertDialog(
-                  title: Text('Wert für ${_slotLabels[index]} eingeben'),
+                  title: Text('Wert für ${_sharedSlotLabels[index]} eingeben'),
                   content: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
@@ -153,53 +300,6 @@ class _CharDetailPageState extends State<CharDetailPage> {
     await _saveSlotInfo();
   }
 
-  Widget buildStatBox(int index) {
-    final String label = _slotLabels[index];
-    final SlotInfo? info = _slotInfos[index];
-    final List<Color> colors = [
-      Colors.green.shade300,
-      Colors.blue.shade300,
-      Colors.purple.shade300,
-      Colors.orange.shade300,
-    ];
-
-    final bool isDisabled = index == 11;
-    final Color backgroundColor = isDisabled
-        ? Colors.grey.shade300
-        : info != null
-        ? colors[info.colorIndex]
-        : Colors.grey.shade200;
-    final Color textColor = isDisabled ? Colors.grey.shade700 : Colors.black;
-
-    return GestureDetector(
-      onTap: isDisabled ? null : () => _showValueDialog(index),
-      child: Align(
-        alignment: Alignment.center,
-        child: Container(
-          margin: const EdgeInsets.symmetric(vertical: 4),
-          height: 48,
-          width: 48,
-          decoration: BoxDecoration(
-            color: backgroundColor,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.grey.shade400),
-          ),
-          child: Center(
-            child: Text(
-              info != null ? '${info.value}%' : label,
-              textAlign: TextAlign.center,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: textColor),
-              overflow: TextOverflow.ellipsis,
-              maxLines: 2,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   void initState() {
     super.initState();
@@ -285,62 +385,58 @@ class _CharDetailPageState extends State<CharDetailPage> {
       ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Text(widget.char, style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 16),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: List.generate(8, (index) => buildStatBox(index)),
+        child: SingleChildScrollView(
+          child: _buildSlotPageBody(
+            context,
+            widget.char,
+            _buildStatGrid(
+              List<Widget>.generate(19, (index) {
+                final String label = _sharedSlotLabels[index];
+                final SlotInfo? info = _slotInfos[index];
+                final bool isDisabled = index == 11;
+                final Color backgroundColor = isDisabled
+                    ? Colors.grey.shade300
+                    : info != null
+                    ? _slotValueColors[info.colorIndex]
+                    : Colors.grey.shade200;
+                final Color textColor = isDisabled
+                    ? Colors.grey.shade700
+                    : Colors.black;
+
+                return _buildStatBox(
+                  context: context,
+                  onTap: isDisabled ? null : () => _showValueDialog(index),
+                  backgroundColor: backgroundColor,
+                  borderColor: Colors.grey.shade400,
+                  child: Text(
+                    info != null ? '${info.value}%' : label,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: textColor),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 2,
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: List.generate(
-                      8,
-                      (index) => buildStatBox(index + 8),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                buildStatBox(16),
-                const SizedBox(width: 8),
-                buildStatBox(17),
-                const SizedBox(width: 8),
-                buildStatBox(18),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Center(
-              child: ElevatedButton(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (BuildContext context) => DraconicPage(
-                        account: widget.account,
-                        char: widget.char,
-                        level: 1,
+                );
+              }),
+              Center(
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      _fadeRoute(
+                        DraconicPage(
+                          account: widget.account,
+                          char: widget.char,
+                          level: 1,
+                        ),
                       ),
-                    ),
-                  );
-                },
-                child: const Text('Draconic Aspect I'),
+                    );
+                  },
+                  child: const Text('Draconic Aspect I'),
+                ),
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -381,28 +477,6 @@ class _DraconicPageState extends State<DraconicPage> {
   final Storage _storage = Storage();
   final Map<int, DraconicSlotInfo> _slotInfos = {};
   static String? _lastSelectedDraconicItem;
-
-  final List<String> _slotLabels = [
-    'Head',
-    'Shoulder',
-    'Back',
-    'Chest',
-    'Hands',
-    'Waist',
-    'Legs',
-    'Feet',
-    'Ears',
-    'Ears',
-    'Neck',
-    'Slot 12',
-    'Shirt',
-    'Wrists',
-    'Finger',
-    'Finger',
-    'Main Hand',
-    'Ranged weapon',
-    'Off-Hand',
-  ];
 
   final List<String> _draconicItems = [
     'Eira',
@@ -481,67 +555,6 @@ class _DraconicPageState extends State<DraconicPage> {
         .length;
   }
 
-  Widget buildStatBox(int index) {
-    final String label = _slotLabels[index];
-    final DraconicSlotInfo? info = _slotInfos[index];
-    final int itemCount = info != null ? _itemCount(info.itemName) : 0;
-
-    return GestureDetector(
-      onTap: () => _showValueDialog(index),
-      child: Align(
-        alignment: Alignment.center,
-        child: Container(
-          margin: const EdgeInsets.symmetric(vertical: 4),
-          height: 48,
-          width: 48,
-          decoration: BoxDecoration(
-            color: Colors.grey.shade200,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.grey.shade400),
-          ),
-          child: Stack(
-            fit: StackFit.expand,
-            children: <Widget>[
-              Center(
-                child: Text(
-                  info != null ? '${info.itemName}\n${info.level}' : label,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall,
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 2,
-                  softWrap: true,
-                ),
-              ),
-              if (info != null)
-                Positioned(
-                  top: 2,
-                  right: 2,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black87,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      itemCount.toString(),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Future<void> _showValueDialog(int index) async {
     final DraconicSlotInfo? initialInfo = _slotInfos[index];
     String selectedItem =
@@ -560,7 +573,7 @@ class _DraconicPageState extends State<DraconicPage> {
           builder:
               (BuildContext context, void Function(void Function()) setState) {
                 return AlertDialog(
-                  title: Text('Draconic Item für ${_slotLabels[index]}'),
+                  title: Text('Draconic Item für ${_sharedSlotLabels[index]}'),
                   content: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
@@ -643,8 +656,8 @@ class _DraconicPageState extends State<DraconicPage> {
   void _navigateToLevel(int targetLevel) {
     if (targetLevel == widget.level) return;
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
-        builder: (BuildContext context) => DraconicPage(
+      _fadeRoute(
+        DraconicPage(
           account: widget.account,
           char: widget.char,
           level: targetLevel,
@@ -662,102 +675,95 @@ class _DraconicPageState extends State<DraconicPage> {
       ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Text(
-                      widget.char,
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Expanded(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: List.generate(
-                              8,
-                              (index) => buildStatBox(index),
+        child: SingleChildScrollView(
+          child: _buildSlotPageBody(
+            context,
+            widget.char,
+            _buildStatGrid(
+              List<Widget>.generate(19, (index) {
+                final String label = _sharedSlotLabels[index];
+                final DraconicSlotInfo? info = _slotInfos[index];
+                final int itemCount = info != null
+                    ? _itemCount(info.itemName)
+                    : 0;
+                final bool isDisabled = index == 11;
+                final Color backgroundColor = isDisabled
+                    ? Colors.grey.shade300
+                    : Colors.grey.shade400;
+
+                return _buildStatBox(
+                  context: context,
+                  onTap: () => _showValueDialog(index),
+                  borderColor: backgroundColor,
+                  child: Text(
+                    info != null ? '${info.itemName}\n${info.level}' : label,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall,
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 2,
+                    softWrap: true,
+                  ),
+                  badge: info != null
+                      ? Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black87,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            itemCount.toString(),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: List.generate(
-                              8,
-                              (index) => buildStatBox(index + 8),
-                            ),
-                          ),
-                        ),
-                      ],
+                        )
+                      : null,
+                );
+              }),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  IconButton(
+                    constraints: const BoxConstraints.tightFor(
+                      width: 48,
+                      height: 48,
                     ),
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        buildStatBox(16),
-                        const SizedBox(width: 8),
-                        buildStatBox(17),
-                        const SizedBox(width: 8),
-                        buildStatBox(18),
-                      ],
+                    padding: EdgeInsets.zero,
+                    onPressed: () {
+                      final previous = widget.level == 1 ? 3 : widget.level - 1;
+                      _navigateToLevel(previous);
+                    },
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  const SizedBox(width: 16),
+                  ElevatedButton(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                    },
+                    child: const Text('Zurück'),
+                  ),
+                  const SizedBox(width: 16),
+                  IconButton(
+                    constraints: const BoxConstraints.tightFor(
+                      width: 48,
+                      height: 48,
                     ),
-                    const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        IconButton(
-                          constraints: const BoxConstraints.tightFor(
-                            width: 48,
-                            height: 48,
-                          ),
-                          padding: EdgeInsets.zero,
-                          onPressed: () {
-                            final previous = widget.level == 1
-                                ? 3
-                                : widget.level - 1;
-                            _navigateToLevel(previous);
-                          },
-                          icon: const Icon(Icons.chevron_left),
-                        ),
-                        const SizedBox(width: 16),
-                        ElevatedButton(
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                          },
-                          child: const Text('Zurück'),
-                        ),
-                        const SizedBox(width: 16),
-                        IconButton(
-                          constraints: const BoxConstraints.tightFor(
-                            width: 48,
-                            height: 48,
-                          ),
-                          padding: EdgeInsets.zero,
-                          onPressed: () {
-                            final next = widget.level == 3
-                                ? 1
-                                : widget.level + 1;
-                            _navigateToLevel(next);
-                          },
-                          icon: const Icon(Icons.chevron_right),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                    padding: EdgeInsets.zero,
+                    onPressed: () {
+                      final next = widget.level == 3 ? 1 : widget.level + 1;
+                      _navigateToLevel(next);
+                    },
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
