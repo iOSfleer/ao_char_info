@@ -1,4 +1,4 @@
-// ignore_for_file: avoid_web_libraries_in_flutter, deprecated_member_use
+// ignore_for_file: avoid_web_libraries_in_flutter
 
 import 'dart:convert';
 import 'dart:html' as html;
@@ -13,13 +13,13 @@ class Storage {
       'slotinfo_${Uri.encodeComponent(account)}_${Uri.encodeComponent(charName)}';
 
   Future<List<String>> loadAccounts() async {
-    final data = html.window.localStorage[_accountsKey];
+    final String? data = html.window.localStorage[_accountsKey];
     if (data == null || data.isEmpty) {
       return <String>[];
     }
     try {
-      final value = json.decode(data);
-      return List<String>.from(value as List<dynamic>);
+      final dynamic decoded = json.decode(data);
+      return List<String>.from(decoded as List<dynamic>);
     } catch (_) {
       return <String>[];
     }
@@ -30,13 +30,13 @@ class Storage {
   }
 
   Future<List<String>> loadChars(String account) async {
-    final data = html.window.localStorage[_charsKey(account)];
+    final String? data = html.window.localStorage[_charsKey(account)];
     if (data == null || data.isEmpty) {
       return <String>[];
     }
     try {
-      final value = json.decode(data);
-      return List<String>.from(value as List<dynamic>);
+      final dynamic decoded = json.decode(data);
+      return List<String>.from(decoded as List<dynamic>);
     } catch (_) {
       return <String>[];
     }
@@ -50,7 +50,8 @@ class Storage {
     String account,
     String charName,
   ) async {
-    final data = html.window.localStorage[_slotInfoKey(account, charName)];
+    final String? data =
+        html.window.localStorage[_slotInfoKey(account, charName)];
     if (data == null || data.isEmpty) {
       return <String, dynamic>{};
     }
@@ -69,5 +70,121 @@ class Storage {
     html.window.localStorage[_slotInfoKey(account, charName)] = json.encode(
       slotInfo,
     );
+  }
+
+  Future<void> deleteSlotInfo(String account, String charName) async {
+    html.window.localStorage.remove(_slotInfoKey(account, charName));
+  }
+
+  Future<void> deleteChar(String account, String charName) async {
+    final List<String> chars = await loadChars(account);
+    chars.remove(charName);
+    await saveChars(account, chars);
+
+    await deleteSlotInfo(account, charName);
+    for (final String aspect in <String>['I', 'II', 'III']) {
+      await deleteSlotInfo(account, '${charName}_draconic_$aspect');
+    }
+  }
+
+  Future<void> deleteAccount(String account) async {
+    final List<String> accounts = await loadAccounts();
+    accounts.remove(account);
+    await saveAccounts(accounts);
+
+    html.window.localStorage.remove(_charsKey(account));
+
+    final List<String> prefixKeys = <String>[];
+    for (final String key in html.window.localStorage.keys) {
+      if (key.startsWith('slotinfo_${Uri.encodeComponent(account)}_')) {
+        prefixKeys.add(key);
+      }
+    }
+    for (final String key in prefixKeys) {
+      html.window.localStorage.remove(key);
+    }
+  }
+
+  Future<Map<String, dynamic>> exportAllData() async {
+    final List<String> accounts = await loadAccounts();
+    final Map<String, dynamic> chars = {};
+    final Map<String, dynamic> slotInfo = {};
+
+    for (final String account in accounts) {
+      final List<String> accountChars = await loadChars(account);
+      chars[account] = accountChars;
+
+      for (final String char in accountChars) {
+        final Map<String, dynamic> regularSlots = await loadSlotInfo(
+          account,
+          char,
+        );
+        if (regularSlots.isNotEmpty) {
+          slotInfo.putIfAbsent(account, () => <String, dynamic>{})[char] =
+              regularSlots;
+        }
+
+        for (final String aspect in <String>['I', 'II', 'III']) {
+          final String draconicKey = '${char}_draconic_$aspect';
+          final Map<String, dynamic> draconicSlots = await loadSlotInfo(
+            account,
+            draconicKey,
+          );
+          if (draconicSlots.isNotEmpty) {
+            slotInfo.putIfAbsent(
+              account,
+              () => <String, dynamic>{},
+            )[draconicKey] = draconicSlots;
+          }
+        }
+      }
+    }
+
+    return <String, dynamic>{
+      'accounts': accounts,
+      'chars': chars,
+      'slotInfo': slotInfo,
+    };
+  }
+
+  Future<void> importAllData(Map<String, dynamic> data) async {
+    final List<dynamic>? accountsDynamic = data['accounts'] as List<dynamic>?;
+    final Map<String, dynamic>? charsMap =
+        data['chars'] as Map<String, dynamic>?;
+    final Map<String, dynamic>? slotInfoMap =
+        data['slotInfo'] as Map<String, dynamic>?;
+
+    final List<String> accounts = accountsDynamic == null
+        ? <String>[]
+        : accountsDynamic.map((dynamic item) => item.toString()).toList();
+
+    await saveAccounts(accounts);
+
+    if (charsMap != null) {
+      for (final MapEntry<String, dynamic> entry in charsMap.entries) {
+        final String account = entry.key;
+        final List<String> accountChars = List<String>.from(
+          (entry.value as List<dynamic>).map((dynamic item) => item.toString()),
+        );
+        await saveChars(account, accountChars);
+      }
+    }
+
+    if (slotInfoMap != null) {
+      for (final MapEntry<String, dynamic> accountEntry
+          in slotInfoMap.entries) {
+        final String account = accountEntry.key;
+        final Map<String, dynamic> charSlots = Map<String, dynamic>.from(
+          accountEntry.value as Map,
+        );
+        for (final MapEntry<String, dynamic> slotEntry in charSlots.entries) {
+          final String charName = slotEntry.key;
+          final Map<String, dynamic> slotValues = Map<String, dynamic>.from(
+            slotEntry.value as Map,
+          );
+          await saveSlotInfo(account, charName, slotValues);
+        }
+      }
+    }
   }
 }

@@ -1,5 +1,10 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'chars.dart';
+import 'file_export.dart';
+import 'file_import.dart';
 import 'storage.dart';
 
 Future<void> main() async {
@@ -65,6 +70,148 @@ class _MyHomePageState extends State<MyHomePage> {
   void initState() {
     super.initState();
     _loadItems();
+  }
+
+  Future<void> _exportData() async {
+    final Map<String, dynamic> exportData = await _storage.exportAllData();
+    final String jsonText = const JsonEncoder.withIndent(
+      '  ',
+    ).convert(exportData);
+    final String fileName =
+        'ao_char_export_${DateTime.now().toIso8601String().replaceAll(':', '-')}.json';
+    String resultMessage;
+
+    try {
+      final String savedPath = await saveJsonToFile(fileName, jsonText);
+      resultMessage = 'Datei gespeichert unter:\n$savedPath';
+    } catch (error) {
+      resultMessage = 'Fehler beim Speichern der Datei:\n$error';
+    }
+
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Daten exportieren'),
+          content: Text(resultMessage),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+              },
+              child: const Text('Schließen'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _importData() async {
+    final TextEditingController pathController = TextEditingController();
+    final TextEditingController jsonController = TextEditingController();
+    String? errorText;
+
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext context) {
+        return StatefulBuilder(
+          builder: (BuildContext context, void Function(void Function()) setState) {
+            return AlertDialog(
+              title: const Text('Daten importieren'),
+              content: SingleChildScrollView(
+                child: SizedBox(
+                  width: double.maxFinite,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      if (!kIsWeb) ...[
+                        TextField(
+                          controller: pathController,
+                          decoration: InputDecoration(
+                            border: const OutlineInputBorder(),
+                            labelText: 'Pfad zur JSON-Datei',
+                            hintText: 'C:\\path\\to\\export.json',
+                            errorText: errorText,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Geben Sie den Pfad zur Exportdatei an. Alternativ können Sie JSON direkt einfügen.',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+                      TextField(
+                        controller: jsonController,
+                        maxLines: null,
+                        minLines: 10,
+                        decoration: InputDecoration(
+                          border: const OutlineInputBorder(),
+                          labelText: 'Optional: JSON hier einfügen',
+                          errorText: errorText,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Importiert die Daten aus dem JSON-Export. Bestehende Daten können überschrieben werden.',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: <Widget>[
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                  },
+                  child: const Text('Abbrechen'),
+                ),
+                ElevatedButton(
+                  onPressed: () async {
+                    String rawJson = jsonController.text.trim();
+                    if (!kIsWeb && rawJson.isEmpty) {
+                      final String path = pathController.text.trim();
+                      if (path.isEmpty) {
+                        setState(() {
+                          errorText =
+                              'Bitte geben Sie einen Pfad oder JSON-Text an';
+                        });
+                        return;
+                      }
+                      try {
+                        rawJson = await readJsonFromFile(path);
+                      } catch (error) {
+                        setState(() {
+                          errorText =
+                              'Datei konnte nicht gelesen werden: $error';
+                        });
+                        return;
+                      }
+                    }
+
+                    try {
+                      final Map<String, dynamic> data =
+                          json.decode(rawJson) as Map<String, dynamic>;
+                      await _storage.importAllData(data);
+                      await _loadItems();
+                      if (!mounted) return;
+                      Navigator.of(context).pop();
+                    } catch (error) {
+                      setState(() {
+                        errorText = 'Ungültiges JSON-Dokument';
+                      });
+                    }
+                  },
+                  child: const Text('Importieren'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 
   Future<void> _loadItems() async {
@@ -140,13 +287,20 @@ class _MyHomePageState extends State<MyHomePage> {
     // than having to individually change instances of widgets.
     return Scaffold(
       appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
         title: Text(widget.title),
+        actions: <Widget>[
+          IconButton(
+            icon: const Icon(Icons.download),
+            tooltip: 'Daten exportieren',
+            onPressed: _exportData,
+          ),
+          IconButton(
+            icon: const Icon(Icons.upload_file),
+            tooltip: 'Daten importieren',
+            onPressed: _importData,
+          ),
+        ],
       ),
       body: Center(
         child: Column(
@@ -169,6 +323,41 @@ class _MyHomePageState extends State<MyHomePage> {
                         return ListTile(
                           leading: const Icon(Icons.note),
                           title: Text(_items[index]),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.delete),
+                            onPressed: () async {
+                              final String account = _items[index];
+                              final bool? confirmed = await showDialog<bool>(
+                                context: context,
+                                builder: (BuildContext context) {
+                                  return AlertDialog(
+                                    title: const Text('Account löschen'),
+                                    content: Text(
+                                      'Möchten Sie den Account "$account" und alle zugehörigen Chars löschen? Dies kann nicht rückgängig gemacht werden.',
+                                    ),
+                                    actions: <Widget>[
+                                      TextButton(
+                                        onPressed: () {
+                                          Navigator.of(context).pop(false);
+                                        },
+                                        child: const Text('Abbrechen'),
+                                      ),
+                                      ElevatedButton(
+                                        onPressed: () {
+                                          Navigator.of(context).pop(true);
+                                        },
+                                        child: const Text('Löschen'),
+                                      ),
+                                    ],
+                                  );
+                                },
+                              );
+                              if (confirmed == true) {
+                                await _storage.deleteAccount(account);
+                                await _loadItems();
+                              }
+                            },
+                          ),
                           onTap: () {
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(

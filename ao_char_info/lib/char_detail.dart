@@ -43,10 +43,10 @@ class _CharDetailPageState extends State<CharDetailPage> {
       text: initialInfo != null ? initialInfo.value.toString() : '',
     );
     final List<Color> colors = [
-      Colors.green.shade300,
-      Colors.blue.shade300,
-      Colors.purple.shade300,
-      Colors.orange.shade300,
+      const Color.fromARGB(255, 207, 240, 209),
+      const Color.fromARGB(255, 64, 165, 248),
+      const Color.fromARGB(255, 223, 98, 245),
+      const Color.fromARGB(255, 247, 150, 5),
     ];
     final List<String> colorNames = ['Grün', 'Blau', 'Violett', 'Orange'];
     int selectedColorIndex = initialInfo?.colorIndex ?? 0;
@@ -167,8 +167,8 @@ class _CharDetailPageState extends State<CharDetailPage> {
     final Color backgroundColor = isDisabled
         ? Colors.grey.shade300
         : info != null
-            ? colors[info.colorIndex]
-            : Colors.grey.shade200;
+        ? colors[info.colorIndex]
+        : Colors.grey.shade200;
     final Color textColor = isDisabled ? Colors.grey.shade700 : Colors.black;
 
     return GestureDetector(
@@ -188,10 +188,9 @@ class _CharDetailPageState extends State<CharDetailPage> {
             child: Text(
               info != null ? '${info.value}%' : label,
               textAlign: TextAlign.center,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: textColor),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: textColor),
               overflow: TextOverflow.ellipsis,
               maxLines: 2,
             ),
@@ -245,6 +244,44 @@ class _CharDetailPageState extends State<CharDetailPage> {
       appBar: AppBar(
         title: Text('Detail: ${widget.char}'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+        actions: <Widget>[
+          IconButton(
+            icon: const Icon(Icons.delete),
+            tooltip: 'Char löschen',
+            onPressed: () async {
+              final bool? confirmed = await showDialog<bool>(
+                context: context,
+                builder: (BuildContext context) {
+                  return AlertDialog(
+                    title: const Text('Char löschen'),
+                    content: Text(
+                      'Soll der Char "${widget.char}" inklusive aller zugehörigen Slot- und Draconic-Daten gelöscht werden? Dies kann nicht rückgängig gemacht werden.',
+                    ),
+                    actions: <Widget>[
+                      TextButton(
+                        onPressed: () {
+                          Navigator.of(context).pop(false);
+                        },
+                        child: const Text('Abbrechen'),
+                      ),
+                      ElevatedButton(
+                        onPressed: () {
+                          Navigator.of(context).pop(true);
+                        },
+                        child: const Text('Löschen'),
+                      ),
+                    ],
+                  );
+                },
+              );
+              if (confirmed == true) {
+                await _storage.deleteChar(widget.account, widget.char);
+                if (!mounted) return;
+                Navigator.of(context).pop(true);
+              }
+            },
+          ),
+        ],
       ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -394,7 +431,8 @@ class _DraconicPageState extends State<DraconicPage> {
     'Ptolia',
   ];
 
-  String get _title => 'Draconic Aspect ${['I', 'II', 'III'][widget.level - 1]}';
+  String get _title =>
+      'Draconic Aspect ${['I', 'II', 'III'][widget.level - 1]}';
 
   String get _draconicKey =>
       '${widget.char}_draconic_${['I', 'II', 'III'][widget.level - 1]}';
@@ -437,9 +475,16 @@ class _DraconicPageState extends State<DraconicPage> {
     await _storage.saveSlotInfo(widget.account, _draconicKey, jsonMap);
   }
 
+  int _itemCount(String itemName) {
+    return _slotInfos.values
+        .where((DraconicSlotInfo info) => info.itemName == itemName)
+        .length;
+  }
+
   Widget buildStatBox(int index) {
     final String label = _slotLabels[index];
     final DraconicSlotInfo? info = _slotInfos[index];
+    final int itemCount = info != null ? _itemCount(info.itemName) : 0;
 
     return GestureDetector(
       onTap: () => _showValueDialog(index),
@@ -454,15 +499,43 @@ class _DraconicPageState extends State<DraconicPage> {
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: Colors.grey.shade400),
           ),
-          child: Center(
-            child: Text(
-              info != null ? '${info.itemName}\n${info.level}' : label,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
-              overflow: TextOverflow.ellipsis,
-              maxLines: 2,
-              softWrap: true,
-            ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              Center(
+                child: Text(
+                  info != null ? '${info.itemName}\n${info.level}' : label,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall,
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 2,
+                  softWrap: true,
+                ),
+              ),
+              if (info != null)
+                Positioned(
+                  top: 2,
+                  right: 2,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black87,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      itemCount.toString(),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -471,7 +544,8 @@ class _DraconicPageState extends State<DraconicPage> {
 
   Future<void> _showValueDialog(int index) async {
     final DraconicSlotInfo? initialInfo = _slotInfos[index];
-    String selectedItem = initialInfo?.itemName ??
+    String selectedItem =
+        initialInfo?.itemName ??
         _lastSelectedDraconicItem ??
         _draconicItems.first;
     final TextEditingController controller = TextEditingController(
@@ -496,10 +570,12 @@ class _DraconicPageState extends State<DraconicPage> {
                           labelText: 'Draconic Item',
                         ),
                         items: _draconicItems
-                            .map((item) => DropdownMenuItem<String>(
-                                  value: item,
-                                  child: Text(item),
-                                ))
+                            .map(
+                              (item) => DropdownMenuItem<String>(
+                                value: item,
+                                child: Text(item),
+                              ),
+                            )
                             .toList(),
                         onChanged: (value) {
                           if (value != null) {
@@ -592,7 +668,13 @@ class _DraconicPageState extends State<DraconicPage> {
             Expanded(
               child: SingleChildScrollView(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
+                    Text(
+                      widget.char,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 16),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
@@ -600,8 +682,10 @@ class _DraconicPageState extends State<DraconicPage> {
                         Expanded(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
-                            children:
-                                List.generate(8, (index) => buildStatBox(index)),
+                            children: List.generate(
+                              8,
+                              (index) => buildStatBox(index),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -632,8 +716,15 @@ class _DraconicPageState extends State<DraconicPage> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: <Widget>[
                         IconButton(
+                          constraints: const BoxConstraints.tightFor(
+                            width: 48,
+                            height: 48,
+                          ),
+                          padding: EdgeInsets.zero,
                           onPressed: () {
-                            final previous = widget.level == 1 ? 3 : widget.level - 1;
+                            final previous = widget.level == 1
+                                ? 3
+                                : widget.level - 1;
                             _navigateToLevel(previous);
                           },
                           icon: const Icon(Icons.chevron_left),
@@ -643,12 +734,19 @@ class _DraconicPageState extends State<DraconicPage> {
                           onPressed: () {
                             Navigator.of(context).pop();
                           },
-                          child: Text(_title),
+                          child: const Text('Zurück'),
                         ),
                         const SizedBox(width: 16),
                         IconButton(
+                          constraints: const BoxConstraints.tightFor(
+                            width: 48,
+                            height: 48,
+                          ),
+                          padding: EdgeInsets.zero,
                           onPressed: () {
-                            final next = widget.level == 3 ? 1 : widget.level + 1;
+                            final next = widget.level == 3
+                                ? 1
+                                : widget.level + 1;
                             _navigateToLevel(next);
                           },
                           icon: const Icon(Icons.chevron_right),

@@ -56,15 +56,20 @@ class _CharsPageState extends State<CharsPage> {
               child: const Text('Abbrechen'),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 if (controller.text.trim().isEmpty) {
                   return;
                 }
+                final String newChar = controller.text.trim();
                 setState(() {
-                  _chars.add(controller.text.trim());
+                  _chars.add(newChar);
                 });
-                _saveChars();
-                Navigator.of(context).pop();
+                final NavigatorState navigator = Navigator.of(context);
+                await _saveChars();
+                if (!mounted) {
+                  return;
+                }
+                navigator.pop();
               },
               child: const Text('Speichern'),
             ),
@@ -102,16 +107,60 @@ class _CharsPageState extends State<CharsPage> {
                         return ListTile(
                           leading: const Icon(Icons.person),
                           title: Text(_chars[index]),
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (BuildContext context) =>
-                                    CharDetailPage(
-                                      account: widget.title,
-                                      char: _chars[index],
+                          trailing: IconButton(
+                            icon: const Icon(Icons.delete),
+                            onPressed: () async {
+                              final String charName = _chars[index];
+                              final bool? confirmed = await showDialog<bool>(
+                                context: context,
+                                builder: (BuildContext context) {
+                                  return AlertDialog(
+                                    title: const Text('Char löschen'),
+                                    content: Text(
+                                      'Möchten Sie den Char "$charName" und alle zugehörigen Daten löschen? Dies kann nicht rückgängig gemacht werden.',
                                     ),
-                              ),
-                            );
+                                    actions: <Widget>[
+                                      TextButton(
+                                        onPressed: () {
+                                          Navigator.of(context).pop(false);
+                                        },
+                                        child: const Text('Abbrechen'),
+                                      ),
+                                      ElevatedButton(
+                                        onPressed: () {
+                                          Navigator.of(context).pop(true);
+                                        },
+                                        child: const Text('Löschen'),
+                                      ),
+                                    ],
+                                  );
+                                },
+                              );
+                              if (confirmed == true) {
+                                await _storage.deleteChar(
+                                  widget.title,
+                                  charName,
+                                );
+                                _loadChars();
+                              }
+                            },
+                          ),
+                          onTap: () {
+                            Navigator.of(context)
+                                .push<bool>(
+                                  MaterialPageRoute<bool>(
+                                    builder: (BuildContext context) =>
+                                        CharDetailPage(
+                                          account: widget.title,
+                                          char: _chars[index],
+                                        ),
+                                  ),
+                                )
+                                .then((bool? didDelete) {
+                                  if (didDelete == true) {
+                                    _loadChars();
+                                  }
+                                });
                           },
                         );
                       },

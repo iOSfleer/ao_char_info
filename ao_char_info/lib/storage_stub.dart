@@ -29,4 +29,28 @@ class Storage {
   ) async {
     // Fallback stub: no persistence available.
   }
+
+  Future<void> deleteSlotInfo(String account, String charName) async {
+    // Fallback stub: no persistence available.
+  }
+
+  Future<void> deleteChar(String account, String charName) async {
+    // Fallback stub: no persistence available.
+  }
+
+  Future<void> deleteAccount(String account) async {
+    // Fallback stub: no persistence available.
+  }
+
+  Future<Map<String, dynamic>> exportAllData() async {
+    return <String, dynamic>{
+      'accounts': <String>[],
+      'chars': <String, dynamic>{},
+      'slotInfo': <String, dynamic>{},
+    };
+  }
+
+  Future<void> importAllData(Map<String, dynamic> data) async {
+    // Fallback stub: no persistence available.
+  }
 }
