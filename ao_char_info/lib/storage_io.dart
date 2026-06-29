@@ -186,6 +186,82 @@ class Storage {
     await _writeData(data);
   }
 
+  Future<void> renameAccount(String oldAccount, String newAccount) async {
+    final Map<String, dynamic> data = await _readData();
+
+    final List<dynamic> accounts = data['accounts'] is List
+        ? List<dynamic>.from(data['accounts'] as List)
+        : <dynamic>[];
+    final int existingIndex = accounts.indexOf(oldAccount);
+    if (existingIndex != -1) {
+      accounts[existingIndex] = newAccount;
+    }
+    data['accounts'] = accounts;
+
+    final Map<String, dynamic> allChars = data['chars'] is Map
+        ? Map<String, dynamic>.from(data['chars'] as Map)
+        : <String, dynamic>{};
+    if (allChars.containsKey(oldAccount)) {
+      final dynamic value = allChars.remove(oldAccount);
+      allChars[newAccount] = value;
+    }
+    data['chars'] = allChars;
+
+    final Map<String, dynamic> allSlotInfo = data['slotInfo'] is Map
+        ? Map<String, dynamic>.from(data['slotInfo'] as Map)
+        : <String, dynamic>{};
+    if (allSlotInfo.containsKey(oldAccount)) {
+      final dynamic value = allSlotInfo.remove(oldAccount);
+      allSlotInfo[newAccount] = value;
+    }
+    data['slotInfo'] = allSlotInfo;
+
+    await _writeData(data);
+  }
+
+  Future<void> renameChar(
+    String account,
+    String oldChar,
+    String newChar,
+  ) async {
+    final Map<String, dynamic> data = await _readData();
+
+    final Map<String, dynamic> allChars = data['chars'] is Map
+        ? Map<String, dynamic>.from(data['chars'] as Map)
+        : <String, dynamic>{};
+    final List<dynamic> accountChars = allChars[account] is List
+        ? List<dynamic>.from(allChars[account] as List)
+        : <dynamic>[];
+    final int existingIndex = accountChars.indexOf(oldChar);
+    if (existingIndex != -1) {
+      accountChars[existingIndex] = newChar;
+    }
+    allChars[account] = accountChars;
+    data['chars'] = allChars;
+
+    final Map<String, dynamic> allSlotInfo = data['slotInfo'] is Map
+        ? Map<String, dynamic>.from(data['slotInfo'] as Map)
+        : <String, dynamic>{};
+    final Map<String, dynamic> accountSlots = allSlotInfo[account] is Map
+        ? Map<String, dynamic>.from(allSlotInfo[account] as Map)
+        : <String, dynamic>{};
+
+    if (accountSlots.containsKey(oldChar)) {
+      accountSlots[newChar] = accountSlots.remove(oldChar)!;
+    }
+    for (final String aspect in <String>['I', 'II', 'III']) {
+      final String oldDraconicKey = '${oldChar}_draconic_$aspect';
+      final String newDraconicKey = '${newChar}_draconic_$aspect';
+      if (accountSlots.containsKey(oldDraconicKey)) {
+        accountSlots[newDraconicKey] = accountSlots.remove(oldDraconicKey)!;
+      }
+    }
+    allSlotInfo[account] = accountSlots;
+    data['slotInfo'] = allSlotInfo;
+
+    await _writeData(data);
+  }
+
   Future<Map<String, dynamic>> exportAllData() async {
     return await _readData();
   }

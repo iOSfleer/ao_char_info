@@ -105,6 +105,65 @@ class Storage {
     }
   }
 
+  Future<void> renameAccount(String oldAccount, String newAccount) async {
+    final List<String> accounts = await loadAccounts();
+    final int existingIndex = accounts.indexOf(oldAccount);
+    if (existingIndex != -1) {
+      accounts[existingIndex] = newAccount;
+      await saveAccounts(accounts);
+    }
+
+    final String? charData = html.window.localStorage[_charsKey(oldAccount)];
+    if (charData != null) {
+      html.window.localStorage[_charsKey(newAccount)] = charData;
+      html.window.localStorage.remove(_charsKey(oldAccount));
+    }
+
+    final List<String> prefixKeys = <String>[];
+    for (final String key in html.window.localStorage.keys) {
+      if (key.startsWith('slotinfo_${Uri.encodeComponent(oldAccount)}_')) {
+        prefixKeys.add(key);
+      }
+    }
+    for (final String key in prefixKeys) {
+      final String newKey = key.replaceFirst(
+        'slotinfo_${Uri.encodeComponent(oldAccount)}_',
+        'slotinfo_${Uri.encodeComponent(newAccount)}_',
+      );
+      html.window.localStorage[newKey] = html.window.localStorage[key]!;
+      html.window.localStorage.remove(key);
+    }
+  }
+
+  Future<void> renameChar(
+    String account,
+    String oldChar,
+    String newChar,
+  ) async {
+    final List<String> chars = await loadChars(account);
+    final int existingIndex = chars.indexOf(oldChar);
+    if (existingIndex != -1) {
+      chars[existingIndex] = newChar;
+      await saveChars(account, chars);
+    }
+
+    final List<String> prefixKeys = <String>[];
+    for (final String key in html.window.localStorage.keys) {
+      if (key.startsWith('slotinfo_${Uri.encodeComponent(account)}_') &&
+          key.contains('%5F${Uri.encodeComponent(oldChar)}')) {
+        prefixKeys.add(key);
+      }
+    }
+
+    for (final String key in prefixKeys) {
+      final String encodedOldChar = Uri.encodeComponent(oldChar);
+      final String encodedNewChar = Uri.encodeComponent(newChar);
+      final String newKey = key.replaceFirst(encodedOldChar, encodedNewChar);
+      html.window.localStorage[newKey] = html.window.localStorage[key]!;
+      html.window.localStorage.remove(key);
+    }
+  }
+
   Future<Map<String, dynamic>> exportAllData() async {
     final List<String> accounts = await loadAccounts();
     final Map<String, dynamic> chars = {};

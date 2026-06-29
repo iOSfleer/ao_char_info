@@ -689,16 +689,22 @@ class _DraconicPageState extends State<DraconicPage> {
                 final bool isDisabled = index == 11;
                 final Color backgroundColor = isDisabled
                     ? Colors.grey.shade300
-                    : Colors.grey.shade400;
+                    : Colors.grey.shade200;
+                final Color textColor = isDisabled
+                    ? Colors.grey.shade700
+                    : Colors.black;
 
                 return _buildStatBox(
                   context: context,
-                  onTap: () => _showValueDialog(index),
-                  borderColor: backgroundColor,
+                  onTap: isDisabled ? null : () => _showValueDialog(index),
+                  backgroundColor: backgroundColor,
+                  borderColor: Colors.grey.shade400,
                   child: Text(
                     info != null ? '${info.itemName}\n${info.level}' : label,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: textColor),
                     overflow: TextOverflow.ellipsis,
                     maxLines: 2,
                     softWrap: true,

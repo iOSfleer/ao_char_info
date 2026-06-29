@@ -79,6 +79,77 @@ class _CharsPageState extends State<CharsPage> {
     );
   }
 
+  void _showEditDialog(String oldChar) {
+    final TextEditingController controller = TextEditingController(
+      text: oldChar,
+    );
+    String? errorText;
+
+    showDialog<void>(
+      context: context,
+      builder: (BuildContext context) {
+        return StatefulBuilder(
+          builder:
+              (BuildContext context, void Function(void Function()) setState) {
+                return AlertDialog(
+                  title: const Text('Char bearbeiten'),
+                  content: TextField(
+                    controller: controller,
+                    autofocus: true,
+                    decoration: InputDecoration(
+                      labelText: 'Char-Name',
+                      errorText: errorText,
+                    ),
+                  ),
+                  actions: <Widget>[
+                    TextButton(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                      },
+                      child: const Text('Abbrechen'),
+                    ),
+                    ElevatedButton(
+                      onPressed: () async {
+                        final String newChar = controller.text.trim();
+                        if (newChar.isEmpty) {
+                          setState(() {
+                            errorText = 'Name darf nicht leer sein';
+                          });
+                          return;
+                        }
+                        if (newChar == oldChar) {
+                          Navigator.of(context).pop();
+                          return;
+                        }
+                        if (_chars.contains(newChar)) {
+                          setState(() {
+                            errorText = 'Dieser Char existiert bereits';
+                          });
+                          return;
+                        }
+
+                        final NavigatorState dialogNavigator = Navigator.of(
+                          context,
+                        );
+                        await _storage.renameChar(
+                          widget.title,
+                          oldChar,
+                          newChar,
+                        );
+                        await _loadChars();
+                        if (!mounted) return;
+                        dialogNavigator.pop();
+                      },
+                      child: const Text('Speichern'),
+                    ),
+                  ],
+                );
+              },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -107,43 +178,55 @@ class _CharsPageState extends State<CharsPage> {
                         return ListTile(
                           leading: const Icon(Icons.person),
                           title: Text(_chars[index]),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.delete),
-                            onPressed: () async {
-                              final String charName = _chars[index];
-                              final bool? confirmed = await showDialog<bool>(
-                                context: context,
-                                builder: (BuildContext context) {
-                                  return AlertDialog(
-                                    title: const Text('Char löschen'),
-                                    content: Text(
-                                      'Möchten Sie den Char "$charName" und alle zugehörigen Daten löschen? Dies kann nicht rückgängig gemacht werden.',
-                                    ),
-                                    actions: <Widget>[
-                                      TextButton(
-                                        onPressed: () {
-                                          Navigator.of(context).pop(false);
-                                        },
-                                        child: const Text('Abbrechen'),
-                                      ),
-                                      ElevatedButton(
-                                        onPressed: () {
-                                          Navigator.of(context).pop(true);
-                                        },
-                                        child: const Text('Löschen'),
-                                      ),
-                                    ],
-                                  );
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              IconButton(
+                                icon: const Icon(Icons.edit),
+                                onPressed: () {
+                                  _showEditDialog(_chars[index]);
                                 },
-                              );
-                              if (confirmed == true) {
-                                await _storage.deleteChar(
-                                  widget.title,
-                                  charName,
-                                );
-                                _loadChars();
-                              }
-                            },
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete),
+                                onPressed: () async {
+                                  final String charName = _chars[index];
+                                  final bool?
+                                  confirmed = await showDialog<bool>(
+                                    context: context,
+                                    builder: (BuildContext context) {
+                                      return AlertDialog(
+                                        title: const Text('Char löschen'),
+                                        content: Text(
+                                          'Möchten Sie den Char "$charName" und alle zugehörigen Daten löschen? Dies kann nicht rückgängig gemacht werden.',
+                                        ),
+                                        actions: <Widget>[
+                                          TextButton(
+                                            onPressed: () {
+                                              Navigator.of(context).pop(false);
+                                            },
+                                            child: const Text('Abbrechen'),
+                                          ),
+                                          ElevatedButton(
+                                            onPressed: () {
+                                              Navigator.of(context).pop(true);
+                                            },
+                                            child: const Text('Löschen'),
+                                          ),
+                                        ],
+                                      );
+                                    },
+                                  );
+                                  if (confirmed == true) {
+                                    await _storage.deleteChar(
+                                      widget.title,
+                                      charName,
+                                    );
+                                    _loadChars();
+                                  }
+                                },
+                              ),
+                            ],
                           ),
                           onTap: () {
                             Navigator.of(context)

@@ -88,6 +88,7 @@ class _MyHomePageState extends State<MyHomePage> {
       resultMessage = 'Fehler beim Speichern der Datei:\n$error';
     }
 
+    if (!mounted) return;
     await showDialog<void>(
       context: context,
       builder: (BuildContext context) {
@@ -194,10 +195,13 @@ class _MyHomePageState extends State<MyHomePage> {
                     try {
                       final Map<String, dynamic> data =
                           json.decode(rawJson) as Map<String, dynamic>;
+                      final NavigatorState dialogNavigator = Navigator.of(
+                        context,
+                      );
                       await _storage.importAllData(data);
                       await _loadItems();
                       if (!mounted) return;
-                      Navigator.of(context).pop();
+                      dialogNavigator.pop();
                     } catch (error) {
                       setState(() {
                         errorText = 'Ungültiges JSON-Dokument';
@@ -217,6 +221,7 @@ class _MyHomePageState extends State<MyHomePage> {
   Future<void> _loadItems() async {
     try {
       final savedItems = await _storage.loadAccounts();
+      if (!mounted) return;
       setState(() {
         _items.clear();
         _items.addAll(savedItems);
@@ -224,6 +229,7 @@ class _MyHomePageState extends State<MyHomePage> {
       });
     } catch (error, stack) {
       debugPrint('Failed to load accounts: $error\n$stack');
+      if (!mounted) return;
       setState(() {
         _items.clear();
         _loaded = true;
@@ -277,6 +283,73 @@ class _MyHomePageState extends State<MyHomePage> {
     );
   }
 
+  void _showEditDialog(String oldAccount) {
+    final TextEditingController controller = TextEditingController(
+      text: oldAccount,
+    );
+    String? errorText;
+
+    showDialog<void>(
+      context: context,
+      builder: (BuildContext context) {
+        return StatefulBuilder(
+          builder:
+              (BuildContext context, void Function(void Function()) setState) {
+                return AlertDialog(
+                  title: const Text('Account bearbeiten'),
+                  content: TextField(
+                    controller: controller,
+                    autofocus: true,
+                    decoration: InputDecoration(
+                      labelText: 'Account-Name',
+                      errorText: errorText,
+                    ),
+                  ),
+                  actions: <Widget>[
+                    TextButton(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                      },
+                      child: const Text('Abbrechen'),
+                    ),
+                    ElevatedButton(
+                      onPressed: () async {
+                        final String newAccount = controller.text.trim();
+                        if (newAccount.isEmpty) {
+                          setState(() {
+                            errorText = 'Name darf nicht leer sein';
+                          });
+                          return;
+                        }
+                        if (newAccount == oldAccount) {
+                          Navigator.of(context).pop();
+                          return;
+                        }
+                        if (_items.contains(newAccount)) {
+                          setState(() {
+                            errorText = 'Dieser Account existiert bereits';
+                          });
+                          return;
+                        }
+
+                        final NavigatorState dialogNavigator = Navigator.of(
+                          context,
+                        );
+                        await _storage.renameAccount(oldAccount, newAccount);
+                        await _loadItems();
+                        if (!mounted) return;
+                        dialogNavigator.pop();
+                      },
+                      child: const Text('Speichern'),
+                    ),
+                  ],
+                );
+              },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // This method is rerun every time setState is called, for instance as done
@@ -323,40 +396,52 @@ class _MyHomePageState extends State<MyHomePage> {
                         return ListTile(
                           leading: const Icon(Icons.note),
                           title: Text(_items[index]),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.delete),
-                            onPressed: () async {
-                              final String account = _items[index];
-                              final bool? confirmed = await showDialog<bool>(
-                                context: context,
-                                builder: (BuildContext context) {
-                                  return AlertDialog(
-                                    title: const Text('Account löschen'),
-                                    content: Text(
-                                      'Möchten Sie den Account "$account" und alle zugehörigen Chars löschen? Dies kann nicht rückgängig gemacht werden.',
-                                    ),
-                                    actions: <Widget>[
-                                      TextButton(
-                                        onPressed: () {
-                                          Navigator.of(context).pop(false);
-                                        },
-                                        child: const Text('Abbrechen'),
-                                      ),
-                                      ElevatedButton(
-                                        onPressed: () {
-                                          Navigator.of(context).pop(true);
-                                        },
-                                        child: const Text('Löschen'),
-                                      ),
-                                    ],
-                                  );
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              IconButton(
+                                icon: const Icon(Icons.edit),
+                                onPressed: () {
+                                  _showEditDialog(_items[index]);
                                 },
-                              );
-                              if (confirmed == true) {
-                                await _storage.deleteAccount(account);
-                                await _loadItems();
-                              }
-                            },
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete),
+                                onPressed: () async {
+                                  final String account = _items[index];
+                                  final bool?
+                                  confirmed = await showDialog<bool>(
+                                    context: context,
+                                    builder: (BuildContext context) {
+                                      return AlertDialog(
+                                        title: const Text('Account löschen'),
+                                        content: Text(
+                                          'Möchten Sie den Account "$account" und alle zugehörigen Chars löschen? Dies kann nicht rückgängig gemacht werden.',
+                                        ),
+                                        actions: <Widget>[
+                                          TextButton(
+                                            onPressed: () {
+                                              Navigator.of(context).pop(false);
+                                            },
+                                            child: const Text('Abbrechen'),
+                                          ),
+                                          ElevatedButton(
+                                            onPressed: () {
+                                              Navigator.of(context).pop(true);
+                                            },
+                                            child: const Text('Löschen'),
+                                          ),
+                                        ],
+                                      );
+                                    },
+                                  );
+                                  if (confirmed == true) {
+                                    await _storage.deleteAccount(account);
+                                    await _loadItems();
+                                  }
+                                },
+                              ),
+                            ],
                           ),
                           onTap: () {
                             Navigator.of(context).push(

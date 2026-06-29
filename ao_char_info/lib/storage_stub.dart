@@ -42,6 +42,18 @@ class Storage {
     // Fallback stub: no persistence available.
   }
 
+  Future<void> renameAccount(String oldAccount, String newAccount) async {
+    // Fallback stub: no persistence available.
+  }
+
+  Future<void> renameChar(
+    String account,
+    String oldChar,
+    String newChar,
+  ) async {
+    // Fallback stub: no persistence available.
+  }
+
   Future<Map<String, dynamic>> exportAllData() async {
     return <String, dynamic>{
       'accounts': <String>[],
