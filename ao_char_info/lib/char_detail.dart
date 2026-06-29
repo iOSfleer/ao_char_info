@@ -1,38 +1,240 @@
 import 'package:flutter/material.dart';
+import 'storage.dart';
 
-class CharDetailPage extends StatelessWidget {
-  const CharDetailPage({super.key, required this.char});
+class CharDetailPage extends StatefulWidget {
+  const CharDetailPage({super.key, required this.account, required this.char});
 
+  final String account;
   final String char;
 
   @override
-  Widget build(BuildContext context) {
-    Widget buildStatBox(String label) {
-      return Align(
+  State<CharDetailPage> createState() => _CharDetailPageState();
+}
+
+class _CharDetailPageState extends State<CharDetailPage> {
+  final Storage _storage = Storage();
+  final Map<int, SlotInfo> _slotInfos = {};
+
+  final List<String> _slotLabels = [
+    'Head',
+    'Shoulder',
+    'Back',
+    'Chest',
+    'Hands',
+    'Waist',
+    'Legs',
+    'Feet',
+    'Ears',
+    'Ears',
+    'Neck',
+    'Slot 12',
+    'Slot 13',
+    'Slot 14',
+    'Slot 15',
+    'Slot 16',
+    'Bottom 1',
+    'Bottom 2',
+    'Bottom 3',
+  ];
+
+  Future<void> _showValueDialog(int index) async {
+    final initialInfo = _slotInfos[index];
+    final TextEditingController controller = TextEditingController(
+      text: initialInfo != null ? initialInfo.value.toString() : '',
+    );
+    final List<Color> colors = [
+      Colors.green.shade300,
+      Colors.blue.shade300,
+      Colors.purple.shade300,
+      Colors.orange.shade300,
+    ];
+    final List<String> colorNames = ['Grün', 'Blau', 'Violett', 'Orange'];
+    int selectedColorIndex = initialInfo?.colorIndex ?? 0;
+    String? errorText;
+
+    final SlotInfo? result = await showDialog<SlotInfo>(
+      context: context,
+      builder: (BuildContext context) {
+        return StatefulBuilder(
+          builder:
+              (BuildContext context, void Function(void Function()) setState) {
+                return AlertDialog(
+                  title: Text('Wert für ${_slotLabels[index]} eingeben'),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      TextField(
+                        controller: controller,
+                        autofocus: true,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: 'Zahl zwischen 80 und 110',
+                          errorText: errorText,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: List.generate(colors.length, (colorIndex) {
+                          return Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 2.0,
+                              ),
+                              child: ChoiceChip(
+                                label: Text(
+                                  colorNames[colorIndex],
+                                  style: TextStyle(
+                                    color: selectedColorIndex == colorIndex
+                                        ? Colors.white
+                                        : Colors.black,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                selected: selectedColorIndex == colorIndex,
+                                selectedColor: colors[colorIndex],
+                                backgroundColor: colors[colorIndex].withAlpha(
+                                  128,
+                                ),
+                                onSelected: (bool selected) {
+                                  setState(() {
+                                    if (selected) {
+                                      selectedColorIndex = colorIndex;
+                                    }
+                                  });
+                                },
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                    ],
+                  ),
+                  actions: <Widget>[
+                    TextButton(
+                      onPressed: () {
+                        Navigator.of(context).pop(null);
+                      },
+                      child: const Text('Abbrechen'),
+                    ),
+                    ElevatedButton(
+                      onPressed: () {
+                        final int? value = int.tryParse(controller.text.trim());
+                        if (value == null || value < 80 || value > 110) {
+                          setState(() {
+                            errorText =
+                                'Bitte eine Zahl zwischen 80 und 110 eingeben';
+                          });
+                          return;
+                        }
+                        Navigator.of(context).pop(
+                          SlotInfo(
+                            value: value,
+                            colorIndex: selectedColorIndex,
+                          ),
+                        );
+                      },
+                      child: const Text('Speichern'),
+                    ),
+                  ],
+                );
+              },
+        );
+      },
+    );
+
+    if (result == null) {
+      return;
+    }
+
+    setState(() {
+      _slotInfos[index] = result;
+    });
+    await _saveSlotInfo();
+  }
+
+  Widget buildStatBox(int index) {
+    final String label = _slotLabels[index];
+    final SlotInfo? info = _slotInfos[index];
+    final List<Color> colors = [
+      Colors.green.shade300,
+      Colors.blue.shade300,
+      Colors.purple.shade300,
+      Colors.orange.shade300,
+    ];
+
+    return GestureDetector(
+      onTap: () => _showValueDialog(index),
+      child: Align(
         alignment: Alignment.center,
         child: Container(
           margin: const EdgeInsets.symmetric(vertical: 4),
           height: 48,
           width: 48,
           decoration: BoxDecoration(
-            color: Colors.grey.shade200,
+            color: info != null
+                ? colors[info.colorIndex]
+                : Colors.grey.shade200,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: Colors.grey.shade400),
           ),
           child: Center(
             child: Text(
-              label,
+              info != null ? '${info.value}%' : label,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium,
+              style: Theme.of(context).textTheme.bodySmall,
+              overflow: TextOverflow.ellipsis,
+              maxLines: 2,
             ),
           ),
         ),
-      );
-    }
+      ),
+    );
+  }
 
+  @override
+  void initState() {
+    super.initState();
+    _loadSlotInfo();
+  }
+
+  Future<void> _loadSlotInfo() async {
+    final raw = await _storage.loadSlotInfo(widget.account, widget.char);
+    final parsed = <int, SlotInfo>{};
+    for (final entry in raw.entries) {
+      final index = int.tryParse(entry.key);
+      if (index == null) continue;
+      final valueMap = entry.value;
+      if (valueMap is Map<String, dynamic>) {
+        final int? value = valueMap['value'] as int?;
+        final int? colorIndex = valueMap['colorIndex'] as int?;
+        if (value != null && colorIndex != null) {
+          parsed[index] = SlotInfo(value: value, colorIndex: colorIndex);
+        }
+      }
+    }
+    setState(() {
+      _slotInfos.clear();
+      _slotInfos.addAll(parsed);
+    });
+  }
+
+  Future<void> _saveSlotInfo() async {
+    final Map<String, dynamic> jsonMap = {};
+    for (final entry in _slotInfos.entries) {
+      jsonMap[entry.key.toString()] = {
+        'value': entry.value.value,
+        'colorIndex': entry.value.colorIndex,
+      };
+    }
+    await _storage.saveSlotInfo(widget.account, widget.char, jsonMap);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Detail: $char'),
+        title: Text('Detail: ${widget.char}'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
       ),
       body: Padding(
@@ -40,10 +242,7 @@ class CharDetailPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Text(
-              char,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
+            Text(widget.char, style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 16),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -52,10 +251,7 @@ class CharDetailPage extends StatelessWidget {
                 Expanded(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
-                    children: List.generate(
-                      8,
-                      (index) => buildStatBox(index == 0 ? 'Head' : 'Slot ${index + 1}'),
-                    ),
+                    children: List.generate(8, (index) => buildStatBox(index)),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -64,7 +260,7 @@ class CharDetailPage extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: List.generate(
                       8,
-                      (index) => buildStatBox('Slot ${index + 9}'),
+                      (index) => buildStatBox(index + 8),
                     ),
                   ),
                 ),
@@ -74,11 +270,11 @@ class CharDetailPage extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
-                buildStatBox('Bottom 1'),
+                buildStatBox(16),
                 const SizedBox(width: 8),
-                buildStatBox('Bottom 2'),
+                buildStatBox(17),
                 const SizedBox(width: 8),
-                buildStatBox('Bottom 3'),
+                buildStatBox(18),
               ],
             ),
           ],
@@ -86,4 +282,11 @@ class CharDetailPage extends StatelessWidget {
       ),
     );
   }
+}
+
+class SlotInfo {
+  SlotInfo({required this.value, required this.colorIndex});
+
+  final int value;
+  final int colorIndex;
 }

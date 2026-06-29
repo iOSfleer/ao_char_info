@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'chars.dart';
+import 'storage.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const MyApp());
 }
 
@@ -56,6 +58,35 @@ class MyHomePage extends StatefulWidget {
 
 class _MyHomePageState extends State<MyHomePage> {
   final List<String> _items = [];
+  final Storage _storage = Storage();
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadItems();
+  }
+
+  Future<void> _loadItems() async {
+    try {
+      final savedItems = await _storage.loadAccounts();
+      setState(() {
+        _items.clear();
+        _items.addAll(savedItems);
+        _loaded = true;
+      });
+    } catch (error, stack) {
+      debugPrint('Failed to load accounts: $error\n$stack');
+      setState(() {
+        _items.clear();
+        _loaded = true;
+      });
+    }
+  }
+
+  Future<void> _saveItems() async {
+    await _storage.saveAccounts(_items);
+  }
 
   void _showAddDialog() {
     final TextEditingController controller = TextEditingController();
@@ -78,14 +109,18 @@ class _MyHomePageState extends State<MyHomePage> {
               child: const Text('Abbrechen'),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 if (controller.text.trim().isEmpty) {
                   return;
                 }
+                final String newItem = controller.text.trim();
+                final navigator = Navigator.of(context);
                 setState(() {
-                  _items.add(controller.text.trim());
+                  _items.add(newItem);
                 });
-                Navigator.of(context).pop();
+                await _saveItems();
+                if (!mounted) return;
+                navigator.pop();
               },
               child: const Text('Speichern'),
             ),
@@ -121,7 +156,13 @@ class _MyHomePageState extends State<MyHomePage> {
             const SizedBox(height: 8),
             Expanded(
               child: _items.isEmpty
-                  ? const Center(child: Text('Noch keine Einträge vorhanden.'))
+                  ? Center(
+                      child: Text(
+                        _loaded
+                            ? 'Noch keine Einträge vorhanden.'
+                            : 'Daten werden geladen...',
+                      ),
+                    )
                   : ListView.builder(
                       itemCount: _items.length,
                       itemBuilder: (BuildContext context, int index) {

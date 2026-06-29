@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'char_detail.dart';
+import 'storage.dart';
 
 class CharsPage extends StatefulWidget {
   const CharsPage({super.key, required this.title});
@@ -11,7 +12,28 @@ class CharsPage extends StatefulWidget {
 }
 
 class _CharsPageState extends State<CharsPage> {
+  final Storage _storage = Storage();
   final List<String> _chars = [];
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadChars();
+  }
+
+  Future<void> _loadChars() async {
+    final savedChars = await _storage.loadChars(widget.title);
+    setState(() {
+      _chars.clear();
+      _chars.addAll(savedChars);
+      _loaded = true;
+    });
+  }
+
+  Future<void> _saveChars() async {
+    await _storage.saveChars(widget.title, _chars);
+  }
 
   void _showAddDialog() {
     final TextEditingController controller = TextEditingController();
@@ -41,6 +63,7 @@ class _CharsPageState extends State<CharsPage> {
                 setState(() {
                   _chars.add(controller.text.trim());
                 });
+                _saveChars();
                 Navigator.of(context).pop();
               },
               child: const Text('Speichern'),
@@ -66,7 +89,13 @@ class _CharsPageState extends State<CharsPage> {
             const SizedBox(height: 8),
             Expanded(
               child: _chars.isEmpty
-                  ? const Center(child: Text('Noch keine Chars vorhanden.'))
+                  ? Center(
+                      child: Text(
+                        _loaded
+                            ? 'Noch keine Chars vorhanden.'
+                            : 'Chars werden geladen...',
+                      ),
+                    )
                   : ListView.builder(
                       itemCount: _chars.length,
                       itemBuilder: (BuildContext context, int index) {
@@ -77,7 +106,10 @@ class _CharsPageState extends State<CharsPage> {
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(
                                 builder: (BuildContext context) =>
-                                    CharDetailPage(char: _chars[index]),
+                                    CharDetailPage(
+                                      account: widget.title,
+                                      char: _chars[index],
+                                    ),
                               ),
                             );
                           },
