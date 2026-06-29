@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'char_detail.dart';
 
 class CharsPage extends StatefulWidget {
   const CharsPage({super.key, required this.title});
@@ -72,6 +73,14 @@ class _CharsPageState extends State<CharsPage> {
                         return ListTile(
                           leading: const Icon(Icons.person),
                           title: Text(_chars[index]),
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (BuildContext context) =>
+                                    CharDetailPage(char: _chars[index]),
+                              ),
+                            );
+                          },
                         );
                       },
                     ),
