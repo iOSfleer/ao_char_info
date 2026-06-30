@@ -24,9 +24,9 @@ const List<String> _sharedSlotLabels = [
 ];
 
 const List<Color> _slotValueColors = [
-  Color(0xFFA5D6A7),
-  Color(0xFF90CAF9),
-  Color(0xFFCE93D8),
+  Color.fromARGB(255, 143, 238, 88),
+  Color.fromARGB(255, 64, 81, 241),
+  Color.fromARGB(255, 205, 29, 236),
   Color(0xFFFFB74D),
 ];
 
@@ -457,6 +457,15 @@ class DraconicSlotInfo {
   final int level;
 }
 
+enum _DraconicDialogAction { cancel, save, delete }
+
+class _DraconicDialogResult {
+  const _DraconicDialogResult({required this.action, this.info});
+
+  final _DraconicDialogAction action;
+  final DraconicSlotInfo? info;
+}
+
 class DraconicPage extends StatefulWidget {
   const DraconicPage({
     super.key,
@@ -503,6 +512,7 @@ class _DraconicPageState extends State<DraconicPage> {
     'Agwa',
     'Anrok',
     'Ptolia',
+    '-',
   ];
 
   String get _title =>
@@ -566,7 +576,8 @@ class _DraconicPageState extends State<DraconicPage> {
     );
     String? errorText;
 
-    final DraconicSlotInfo? result = await showDialog<DraconicSlotInfo>(
+    final _DraconicDialogResult?
+    result = await showDialog<_DraconicDialogResult>(
       context: context,
       builder: (BuildContext context) {
         return StatefulBuilder(
@@ -613,12 +624,35 @@ class _DraconicPageState extends State<DraconicPage> {
                   actions: <Widget>[
                     TextButton(
                       onPressed: () {
-                        Navigator.of(context).pop(null);
+                        Navigator.of(context).pop(
+                          const _DraconicDialogResult(
+                            action: _DraconicDialogAction.cancel,
+                          ),
+                        );
                       },
                       child: const Text('Abbrechen'),
                     ),
+                    if (initialInfo != null)
+                      TextButton(
+                        onPressed: () {
+                          Navigator.of(context).pop(
+                            const _DraconicDialogResult(
+                              action: _DraconicDialogAction.delete,
+                            ),
+                          );
+                        },
+                        child: const Text('Löschen'),
+                      ),
                     ElevatedButton(
                       onPressed: () {
+                        /*if (selectedItem == '-') {
+                          Navigator.of(context).pop(
+                            const _DraconicDialogResult(
+                              action: _DraconicDialogAction.delete,
+                            ),
+                          );
+                          return;
+                        }*/
                         final int? level = int.tryParse(controller.text.trim());
                         if (level == null || level <= 0) {
                           setState(() {
@@ -628,9 +662,12 @@ class _DraconicPageState extends State<DraconicPage> {
                         }
                         _lastSelectedDraconicItem = selectedItem;
                         Navigator.of(context).pop(
-                          DraconicSlotInfo(
-                            itemName: selectedItem,
-                            level: level,
+                          _DraconicDialogResult(
+                            action: _DraconicDialogAction.save,
+                            info: DraconicSlotInfo(
+                              itemName: selectedItem,
+                              level: level,
+                            ),
                           ),
                         );
                       },
@@ -643,12 +680,20 @@ class _DraconicPageState extends State<DraconicPage> {
       },
     );
 
-    if (result == null) {
+    if (result == null || result.action == _DraconicDialogAction.cancel) {
+      return;
+    }
+
+    if (result.action == _DraconicDialogAction.delete) {
+      setState(() {
+        _slotInfos.remove(index);
+      });
+      await _saveSlotInfo();
       return;
     }
 
     setState(() {
-      _slotInfos[index] = result;
+      _slotInfos[index] = result.info!;
     });
     await _saveSlotInfo();
   }
