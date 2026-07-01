@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'char_detail.dart';
-import 'storage.dart';
+import '../core/storage.dart';
+import '../l10n/app_localizations.dart';
 
 class CharsPage extends StatefulWidget {
   const CharsPage({super.key, required this.title});
@@ -42,18 +43,20 @@ class _CharsPageState extends State<CharsPage> {
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Neues Char hinzufügen'),
+          title: Text(AppLocalizations.of(context).addCharTitle),
           content: TextField(
             controller: controller,
             autofocus: true,
-            decoration: const InputDecoration(labelText: 'Char eingeben'),
+            decoration: InputDecoration(
+              labelText: AppLocalizations.of(context).charNameHint,
+            ),
           ),
           actions: <Widget>[
             TextButton(
               onPressed: () {
                 Navigator.of(context).pop();
               },
-              child: const Text('Abbrechen'),
+              child: Text(AppLocalizations.of(context).cancel),
             ),
             ElevatedButton(
               onPressed: () async {
@@ -71,7 +74,7 @@ class _CharsPageState extends State<CharsPage> {
                 }
                 navigator.pop();
               },
-              child: const Text('Speichern'),
+              child: Text(AppLocalizations.of(context).save),
             ),
           ],
         );
@@ -92,12 +95,12 @@ class _CharsPageState extends State<CharsPage> {
           builder:
               (BuildContext context, void Function(void Function()) setState) {
                 return AlertDialog(
-                  title: const Text('Char bearbeiten'),
+                  title: Text(AppLocalizations.of(context).editCharTitle),
                   content: TextField(
                     controller: controller,
                     autofocus: true,
                     decoration: InputDecoration(
-                      labelText: 'Char-Name',
+                      labelText: AppLocalizations.of(context).charNameLabel,
                       errorText: errorText,
                     ),
                   ),
@@ -106,14 +109,16 @@ class _CharsPageState extends State<CharsPage> {
                       onPressed: () {
                         Navigator.of(context).pop();
                       },
-                      child: const Text('Abbrechen'),
+                      child: Text(AppLocalizations.of(context).cancel),
                     ),
                     ElevatedButton(
                       onPressed: () async {
                         final String newChar = controller.text.trim();
                         if (newChar.isEmpty) {
                           setState(() {
-                            errorText = 'Name darf nicht leer sein';
+                            errorText = AppLocalizations.of(
+                              context,
+                            ).charNameRequired;
                           });
                           return;
                         }
@@ -123,7 +128,9 @@ class _CharsPageState extends State<CharsPage> {
                         }
                         if (_chars.contains(newChar)) {
                           setState(() {
-                            errorText = 'Dieser Char existiert bereits';
+                            errorText = AppLocalizations.of(
+                              context,
+                            ).charNameExists;
                           });
                           return;
                         }
@@ -140,7 +147,7 @@ class _CharsPageState extends State<CharsPage> {
                         if (!mounted) return;
                         dialogNavigator.pop();
                       },
-                      child: const Text('Speichern'),
+                      child: Text(AppLocalizations.of(context).save),
                     ),
                   ],
                 );
@@ -161,15 +168,15 @@ class _CharsPageState extends State<CharsPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            const Text('Chars Liste:'),
+            Text(AppLocalizations.of(context).charsList),
             const SizedBox(height: 8),
             Expanded(
               child: _chars.isEmpty
                   ? Center(
                       child: Text(
                         _loaded
-                            ? 'Noch keine Chars vorhanden.'
-                            : 'Chars werden geladen...',
+                            ? AppLocalizations.of(context).noChars
+                            : AppLocalizations.of(context).loadingChars,
                       ),
                     )
                   : ListView.builder(
@@ -196,22 +203,39 @@ class _CharsPageState extends State<CharsPage> {
                                     context: context,
                                     builder: (BuildContext context) {
                                       return AlertDialog(
-                                        title: const Text('Char löschen'),
+                                        title: Text(
+                                          AppLocalizations.of(
+                                            context,
+                                          ).deleteCharTitle,
+                                        ),
                                         content: Text(
-                                          'Möchten Sie den Char "$charName" und alle zugehörigen Daten löschen? Dies kann nicht rückgängig gemacht werden.',
+                                          AppLocalizations.of(
+                                            context,
+                                          ).translate(
+                                            'deleteCharConfirm',
+                                            params: {'charName': charName},
+                                          ),
                                         ),
                                         actions: <Widget>[
                                           TextButton(
                                             onPressed: () {
                                               Navigator.of(context).pop(false);
                                             },
-                                            child: const Text('Abbrechen'),
+                                            child: Text(
+                                              AppLocalizations.of(
+                                                context,
+                                              ).cancel,
+                                            ),
                                           ),
                                           ElevatedButton(
                                             onPressed: () {
                                               Navigator.of(context).pop(true);
                                             },
-                                            child: const Text('Löschen'),
+                                            child: Text(
+                                              AppLocalizations.of(
+                                                context,
+                                              ).delete,
+                                            ),
                                           ),
                                         ],
                                       );
@@ -254,7 +278,7 @@ class _CharsPageState extends State<CharsPage> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: _showAddDialog,
-        tooltip: 'Neues Char hinzufügen',
+        tooltip: AppLocalizations.of(context).tooltipAddChar,
         child: const Icon(Icons.add),
       ),
     );

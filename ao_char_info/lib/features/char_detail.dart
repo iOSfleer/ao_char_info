@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'storage.dart';
+import '../core/storage.dart';
+import '../l10n/app_localizations.dart';
 
 const List<String> _sharedSlotLabels = [
   'Head',
@@ -206,7 +207,12 @@ class _CharDetailPageState extends State<CharDetailPage> {
           builder:
               (BuildContext context, void Function(void Function()) setState) {
                 return AlertDialog(
-                  title: Text('Wert für ${_sharedSlotLabels[index]} eingeben'),
+                  title: Text(
+                    AppLocalizations.of(context).translate(
+                      'valueDialogTitle',
+                      params: {'slotLabel': _sharedSlotLabels[index]},
+                    ),
+                  ),
                   content: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
@@ -215,7 +221,7 @@ class _CharDetailPageState extends State<CharDetailPage> {
                         autofocus: true,
                         keyboardType: TextInputType.number,
                         decoration: InputDecoration(
-                          labelText: 'Zahl zwischen 80 und 110',
+                          labelText: AppLocalizations.of(context).valueHint,
                           errorText: errorText,
                         ),
                       ),
@@ -262,15 +268,14 @@ class _CharDetailPageState extends State<CharDetailPage> {
                       onPressed: () {
                         Navigator.of(context).pop(null);
                       },
-                      child: const Text('Abbrechen'),
+                      child: Text(AppLocalizations.of(context).cancel),
                     ),
                     ElevatedButton(
                       onPressed: () {
                         final int? value = int.tryParse(controller.text.trim());
                         if (value == null || value < 80 || value > 110) {
                           setState(() {
-                            errorText =
-                                'Bitte eine Zahl zwischen 80 und 110 eingeben';
+                            errorText = AppLocalizations.of(context).valueError;
                           });
                           return;
                         }
@@ -281,7 +286,7 @@ class _CharDetailPageState extends State<CharDetailPage> {
                           ),
                         );
                       },
-                      child: const Text('Speichern'),
+                      child: Text(AppLocalizations.of(context).save),
                     ),
                   ],
                 );
@@ -342,33 +347,40 @@ class _CharDetailPageState extends State<CharDetailPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Detail: ${widget.char}'),
+        title: Text(
+          AppLocalizations.of(
+            context,
+          ).translate('detailTitle', params: {'charName': widget.char}),
+        ),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         actions: <Widget>[
           IconButton(
             icon: const Icon(Icons.delete),
-            tooltip: 'Char löschen',
+            tooltip: AppLocalizations.of(context).deleteCharTooltip,
             onPressed: () async {
               final bool? confirmed = await showDialog<bool>(
                 context: context,
                 builder: (BuildContext context) {
                   return AlertDialog(
-                    title: const Text('Char löschen'),
+                    title: Text(AppLocalizations.of(context).deleteCharTitle),
                     content: Text(
-                      'Soll der Char "${widget.char}" inklusive aller zugehörigen Slot- und Draconic-Daten gelöscht werden? Dies kann nicht rückgängig gemacht werden.',
+                      AppLocalizations.of(context).translate(
+                        'deleteCharConfirmDetail',
+                        params: {'charName': widget.char},
+                      ),
                     ),
                     actions: <Widget>[
                       TextButton(
                         onPressed: () {
                           Navigator.of(context).pop(false);
                         },
-                        child: const Text('Abbrechen'),
+                        child: Text(AppLocalizations.of(context).cancel),
                       ),
                       ElevatedButton(
                         onPressed: () {
                           Navigator.of(context).pop(true);
                         },
-                        child: const Text('Löschen'),
+                        child: Text(AppLocalizations.of(context).delete),
                       ),
                     ],
                   );
@@ -432,7 +444,9 @@ class _CharDetailPageState extends State<CharDetailPage> {
                       ),
                     );
                   },
-                  child: const Text('Draconic Aspect I'),
+                  child: Text(
+                    AppLocalizations.of(context).draconicAspectButton,
+                  ),
                 ),
               ),
             ),
@@ -515,8 +529,12 @@ class _DraconicPageState extends State<DraconicPage> {
     '-',
   ];
 
-  String get _title =>
-      'Draconic Aspect ${['I', 'II', 'III'][widget.level - 1]}';
+  String get _title {
+    final String aspect = ['I', 'II', 'III'][widget.level - 1];
+    return AppLocalizations.of(
+      context,
+    ).translate('draconicAspectTitle', params: {'aspect': aspect});
+  }
 
   String get _draconicKey =>
       '${widget.char}_draconic_${['I', 'II', 'III'][widget.level - 1]}';
@@ -584,14 +602,21 @@ class _DraconicPageState extends State<DraconicPage> {
           builder:
               (BuildContext context, void Function(void Function()) setState) {
                 return AlertDialog(
-                  title: Text('Draconic Item für ${_sharedSlotLabels[index]}'),
+                  title: Text(
+                    AppLocalizations.of(context).translate(
+                      'draconicItemDialogTitle',
+                      params: {'slotLabel': _sharedSlotLabels[index]},
+                    ),
+                  ),
                   content: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       DropdownButtonFormField<String>(
                         value: selectedItem,
-                        decoration: const InputDecoration(
-                          labelText: 'Draconic Item',
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.of(
+                            context,
+                          ).draconicItemLabel,
                         ),
                         items: _draconicItems
                             .map(
@@ -615,7 +640,9 @@ class _DraconicPageState extends State<DraconicPage> {
                         autofocus: true,
                         keyboardType: TextInputType.number,
                         decoration: InputDecoration(
-                          labelText: 'Level (z. B. 159 oder 161)',
+                          labelText: AppLocalizations.of(
+                            context,
+                          ).draconicLevelLabel,
                           errorText: errorText,
                         ),
                       ),
@@ -630,7 +657,7 @@ class _DraconicPageState extends State<DraconicPage> {
                           ),
                         );
                       },
-                      child: const Text('Abbrechen'),
+                      child: Text(AppLocalizations.of(context).cancel),
                     ),
                     if (initialInfo != null)
                       TextButton(
@@ -641,7 +668,7 @@ class _DraconicPageState extends State<DraconicPage> {
                             ),
                           );
                         },
-                        child: const Text('Löschen'),
+                        child: Text(AppLocalizations.of(context).delete),
                       ),
                     ElevatedButton(
                       onPressed: () {
@@ -656,7 +683,9 @@ class _DraconicPageState extends State<DraconicPage> {
                         final int? level = int.tryParse(controller.text.trim());
                         if (level == null || level <= 0) {
                           setState(() {
-                            errorText = 'Bitte ein gültiges Level eingeben';
+                            errorText = AppLocalizations.of(
+                              context,
+                            ).draconicLevelError;
                           });
                           return;
                         }
@@ -671,7 +700,7 @@ class _DraconicPageState extends State<DraconicPage> {
                           ),
                         );
                       },
-                      child: const Text('Speichern'),
+                      child: Text(AppLocalizations.of(context).save),
                     ),
                   ],
                 );
@@ -796,7 +825,7 @@ class _DraconicPageState extends State<DraconicPage> {
                     onPressed: () {
                       Navigator.of(context).pop();
                     },
-                    child: const Text('Zurück'),
+                    child: Text(AppLocalizations.of(context).back),
                   ),
                   const SizedBox(width: 16),
                   IconButton(

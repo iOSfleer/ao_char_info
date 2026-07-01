@@ -2,10 +2,12 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'chars.dart';
-import 'file_export.dart';
-import 'file_import.dart';
-import 'storage.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'core/file_export.dart';
+import 'core/file_import.dart';
+import 'core/storage.dart';
+import 'features/chars.dart';
+import 'l10n/app_localizations.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,8 +20,18 @@ class MyApp extends StatelessWidget {
   // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+
     return MaterialApp(
-      title: 'Flutter Demo',
+      title: l10n.appTitle,
+      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: const Locale('de'),
       theme: ThemeData(
         // This is the theme of your application.
         //
@@ -38,7 +50,7 @@ class MyApp extends StatelessWidget {
         // tested with just a hot reload.
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
       ),
-      home: const MyHomePage(title: 'Accounts'),
+      home: MyHomePage(title: l10n.accounts),
     );
   }
 }
@@ -66,6 +78,8 @@ class _MyHomePageState extends State<MyHomePage> {
   final Storage _storage = Storage();
   bool _loaded = false;
 
+  AppLocalizations get l10n => AppLocalizations.of(context);
+
   @override
   void initState() {
     super.initState();
@@ -81,11 +95,19 @@ class _MyHomePageState extends State<MyHomePage> {
         'ao_char_export_${DateTime.now().toIso8601String().replaceAll(':', '-')}.json';
     String resultMessage;
 
+    final AppLocalizations l10n = AppLocalizations.of(context);
+
     try {
       final String savedPath = await saveJsonToFile(fileName, jsonText);
-      resultMessage = 'Datei gespeichert unter:\n$savedPath';
+      resultMessage = l10n.translate(
+        'exportSuccess',
+        params: {'path': savedPath},
+      );
     } catch (error) {
-      resultMessage = 'Fehler beim Speichern der Datei:\n$error';
+      resultMessage = l10n.translate(
+        'exportError',
+        params: {'error': error.toString()},
+      );
     }
 
     if (!mounted) return;
@@ -93,14 +115,14 @@ class _MyHomePageState extends State<MyHomePage> {
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Daten exportieren'),
+          title: Text(l10n.exportDataTitle),
           content: Text(resultMessage),
           actions: <Widget>[
             TextButton(
               onPressed: () {
                 Navigator.of(context).pop();
               },
-              child: const Text('Schließen'),
+              child: Text(l10n.close),
             ),
           ],
         );
@@ -117,102 +139,104 @@ class _MyHomePageState extends State<MyHomePage> {
       context: context,
       builder: (BuildContext context) {
         return StatefulBuilder(
-          builder: (BuildContext context, void Function(void Function()) setState) {
-            return AlertDialog(
-              title: const Text('Daten importieren'),
-              content: SingleChildScrollView(
-                child: SizedBox(
-                  width: double.maxFinite,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      if (!kIsWeb) ...[
-                        TextField(
-                          controller: pathController,
-                          decoration: InputDecoration(
-                            border: const OutlineInputBorder(),
-                            labelText: 'Pfad zur JSON-Datei',
-                            hintText: 'C:\\path\\to\\export.json',
-                            errorText: errorText,
+          builder:
+              (BuildContext context, void Function(void Function()) setState) {
+                return AlertDialog(
+                  title: Text(l10n.importDataTitle),
+                  content: SingleChildScrollView(
+                    child: SizedBox(
+                      width: double.maxFinite,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          if (!kIsWeb) ...[
+                            TextField(
+                              controller: pathController,
+                              decoration: InputDecoration(
+                                border: const OutlineInputBorder(),
+                                labelText: l10n.jsonFilePathLabel,
+                                hintText: l10n.jsonFilePathHint,
+                                errorText: errorText,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              l10n.jsonPathHelp,
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            const SizedBox(height: 16),
+                          ],
+                          TextField(
+                            controller: jsonController,
+                            maxLines: null,
+                            minLines: 10,
+                            decoration: InputDecoration(
+                              border: const OutlineInputBorder(),
+                              labelText: l10n.jsonPasteLabel,
+                              errorText: errorText,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'Geben Sie den Pfad zur Exportdatei an. Alternativ können Sie JSON direkt einfügen.',
-                          style: TextStyle(fontSize: 12),
-                        ),
-                        const SizedBox(height: 16),
-                      ],
-                      TextField(
-                        controller: jsonController,
-                        maxLines: null,
-                        minLines: 10,
-                        decoration: InputDecoration(
-                          border: const OutlineInputBorder(),
-                          labelText: 'Optional: JSON hier einfügen',
-                          errorText: errorText,
-                        ),
+                          const SizedBox(height: 8),
+                          Text(
+                            l10n.jsonImportHelp,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Importiert die Daten aus dem JSON-Export. Bestehende Daten können überschrieben werden.',
-                        style: TextStyle(fontSize: 12),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
-              actions: <Widget>[
-                TextButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                  },
-                  child: const Text('Abbrechen'),
-                ),
-                ElevatedButton(
-                  onPressed: () async {
-                    String rawJson = jsonController.text.trim();
-                    if (!kIsWeb && rawJson.isEmpty) {
-                      final String path = pathController.text.trim();
-                      if (path.isEmpty) {
-                        setState(() {
-                          errorText =
-                              'Bitte geben Sie einen Pfad oder JSON-Text an';
-                        });
-                        return;
-                      }
-                      try {
-                        rawJson = await readJsonFromFile(path);
-                      } catch (error) {
-                        setState(() {
-                          errorText =
-                              'Datei konnte nicht gelesen werden: $error';
-                        });
-                        return;
-                      }
-                    }
+                  actions: <Widget>[
+                    TextButton(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                      },
+                      child: Text(l10n.cancel),
+                    ),
+                    ElevatedButton(
+                      onPressed: () async {
+                        String rawJson = jsonController.text.trim();
+                        if (!kIsWeb && rawJson.isEmpty) {
+                          final String path = pathController.text.trim();
+                          if (path.isEmpty) {
+                            setState(() {
+                              errorText = l10n.pathOrJsonRequired;
+                            });
+                            return;
+                          }
+                          try {
+                            rawJson = await readJsonFromFile(path);
+                          } catch (error) {
+                            setState(() {
+                              errorText = l10n.translate(
+                                'readFileError',
+                                params: {'error': error.toString()},
+                              );
+                            });
+                            return;
+                          }
+                        }
 
-                    try {
-                      final Map<String, dynamic> data =
-                          json.decode(rawJson) as Map<String, dynamic>;
-                      final NavigatorState dialogNavigator = Navigator.of(
-                        context,
-                      );
-                      await _storage.importAllData(data);
-                      await _loadItems();
-                      if (!mounted) return;
-                      dialogNavigator.pop();
-                    } catch (error) {
-                      setState(() {
-                        errorText = 'Ungültiges JSON-Dokument';
-                      });
-                    }
-                  },
-                  child: const Text('Importieren'),
-                ),
-              ],
-            );
-          },
+                        try {
+                          final Map<String, dynamic> data =
+                              json.decode(rawJson) as Map<String, dynamic>;
+                          final NavigatorState dialogNavigator = Navigator.of(
+                            context,
+                          );
+                          await _storage.importAllData(data);
+                          await _loadItems();
+                          if (!mounted) return;
+                          dialogNavigator.pop();
+                        } catch (error) {
+                          setState(() {
+                            errorText = l10n.invalidJson;
+                          });
+                        }
+                      },
+                      child: Text(l10n.import),
+                    ),
+                  ],
+                );
+              },
         );
       },
     );
@@ -248,18 +272,20 @@ class _MyHomePageState extends State<MyHomePage> {
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Neues Element hinzufügen'),
+          title: Text(AppLocalizations.of(context).addAccountTitle),
           content: TextField(
             controller: controller,
             autofocus: true,
-            decoration: const InputDecoration(labelText: 'Text eingeben'),
+            decoration: InputDecoration(
+              labelText: AppLocalizations.of(context).accountNameHint,
+            ),
           ),
           actions: <Widget>[
             TextButton(
               onPressed: () {
                 Navigator.of(context).pop();
               },
-              child: const Text('Abbrechen'),
+              child: Text(l10n.cancel),
             ),
             ElevatedButton(
               onPressed: () async {
@@ -275,7 +301,7 @@ class _MyHomePageState extends State<MyHomePage> {
                 if (!mounted) return;
                 navigator.pop();
               },
-              child: const Text('Speichern'),
+              child: Text(l10n.save),
             ),
           ],
         );
@@ -296,12 +322,12 @@ class _MyHomePageState extends State<MyHomePage> {
           builder:
               (BuildContext context, void Function(void Function()) setState) {
                 return AlertDialog(
-                  title: const Text('Account bearbeiten'),
+                  title: Text(AppLocalizations.of(context).editAccountTitle),
                   content: TextField(
                     controller: controller,
                     autofocus: true,
                     decoration: InputDecoration(
-                      labelText: 'Account-Name',
+                      labelText: AppLocalizations.of(context).accountNameLabel,
                       errorText: errorText,
                     ),
                   ),
@@ -310,14 +336,16 @@ class _MyHomePageState extends State<MyHomePage> {
                       onPressed: () {
                         Navigator.of(context).pop();
                       },
-                      child: const Text('Abbrechen'),
+                      child: Text(l10n.cancel),
                     ),
                     ElevatedButton(
                       onPressed: () async {
                         final String newAccount = controller.text.trim();
                         if (newAccount.isEmpty) {
                           setState(() {
-                            errorText = 'Name darf nicht leer sein';
+                            errorText = AppLocalizations.of(
+                              context,
+                            ).charNameRequired;
                           });
                           return;
                         }
@@ -327,7 +355,9 @@ class _MyHomePageState extends State<MyHomePage> {
                         }
                         if (_items.contains(newAccount)) {
                           setState(() {
-                            errorText = 'Dieser Account existiert bereits';
+                            errorText = AppLocalizations.of(
+                              context,
+                            ).accountExists;
                           });
                           return;
                         }
@@ -340,7 +370,7 @@ class _MyHomePageState extends State<MyHomePage> {
                         if (!mounted) return;
                         dialogNavigator.pop();
                       },
-                      child: const Text('Speichern'),
+                      child: Text(l10n.save),
                     ),
                   ],
                 );
@@ -365,12 +395,12 @@ class _MyHomePageState extends State<MyHomePage> {
         actions: <Widget>[
           IconButton(
             icon: const Icon(Icons.download),
-            tooltip: 'Daten exportieren',
+            tooltip: AppLocalizations.of(context).exportDataTitle,
             onPressed: _exportData,
           ),
           IconButton(
             icon: const Icon(Icons.upload_file),
-            tooltip: 'Daten importieren',
+            tooltip: AppLocalizations.of(context).importDataTitle,
             onPressed: _importData,
           ),
         ],
@@ -379,15 +409,15 @@ class _MyHomePageState extends State<MyHomePage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            const Text('Gespeicherte Einträge:'),
+            Text(AppLocalizations.of(context).savedEntries),
             const SizedBox(height: 8),
             Expanded(
               child: _items.isEmpty
                   ? Center(
                       child: Text(
                         _loaded
-                            ? 'Noch keine Einträge vorhanden.'
-                            : 'Daten werden geladen...',
+                            ? AppLocalizations.of(context).noEntries
+                            : AppLocalizations.of(context).loadingEntries,
                       ),
                     )
                   : ListView.builder(
@@ -414,22 +444,39 @@ class _MyHomePageState extends State<MyHomePage> {
                                     context: context,
                                     builder: (BuildContext context) {
                                       return AlertDialog(
-                                        title: const Text('Account löschen'),
+                                        title: Text(
+                                          AppLocalizations.of(
+                                            context,
+                                          ).deleteAccountTitle,
+                                        ),
                                         content: Text(
-                                          'Möchten Sie den Account "$account" und alle zugehörigen Chars löschen? Dies kann nicht rückgängig gemacht werden.',
+                                          AppLocalizations.of(
+                                            context,
+                                          ).translate(
+                                            'deleteAccountConfirm',
+                                            params: {'accountName': account},
+                                          ),
                                         ),
                                         actions: <Widget>[
                                           TextButton(
                                             onPressed: () {
                                               Navigator.of(context).pop(false);
                                             },
-                                            child: const Text('Abbrechen'),
+                                            child: Text(
+                                              AppLocalizations.of(
+                                                context,
+                                              ).cancel,
+                                            ),
                                           ),
                                           ElevatedButton(
                                             onPressed: () {
                                               Navigator.of(context).pop(true);
                                             },
-                                            child: const Text('Löschen'),
+                                            child: Text(
+                                              AppLocalizations.of(
+                                                context,
+                                              ).delete,
+                                            ),
                                           ),
                                         ],
                                       );
